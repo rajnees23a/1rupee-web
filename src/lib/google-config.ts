@@ -13,7 +13,7 @@ export const SUPABASE_URL = "https://qxqcfuuaxirqjkewrthn.supabase.co";
 // Razorpay Key ID (public — it is shown in the checkout). The Key SECRET lives only in .env.local.
 // rzp_test_… = test mode (no real money). Switch to the rzp_live_… key at launch.
 export const RAZORPAY_KEY_ID =
-  (import.meta.env["VITE_RAZORPAY_KEY_ID"] as string | undefined) || "rzp_test_Tg2bzVf1c9seDy";
+  (import.meta.env["VITE_RAZORPAY_KEY_ID"] as string | undefined) || "rzp_test_Tg3GpOowyoMrFa";
 export const RAZORPAY_TEST_MODE = RAZORPAY_KEY_ID.startsWith("rzp_test_");
 
 // Every dot costs exactly ₹1 = 100 paise.

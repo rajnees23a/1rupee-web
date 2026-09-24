@@ -10,7 +10,6 @@ import { deleteCookie, getCookie, setCookie } from "@tanstack/react-start/server
 import { GOOGLE_CLIENT_ID } from "@/lib/google-config";
 import { AuthError, verifyGoogleIdToken } from "@/lib/server/google-id-token";
 import { ConfigError, getUserById, upsertGoogleUser } from "@/lib/server/supabase-admin";
-import { env } from "@/lib/server/env";
 import { createSession, readSession, SESSION_COOKIE, SESSION_DAYS } from "@/lib/server/session";
 
 export type Me = { userId: string; firstName: string; picture: string | null };
@@ -35,7 +34,7 @@ export const signInWithGoogle = createServerFn({ method: "POST" })
 
       setCookie(SESSION_COOKIE, await createSession(user.id), {
         httpOnly: true,
-        secure: env("NODE_ENV") === "production",
+        secure: !import.meta.env.DEV, // https-only cookie on the live site
         sameSite: "lax",
         path: "/",
         maxAge: SESSION_DAYS * 86400,
