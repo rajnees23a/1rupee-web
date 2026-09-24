@@ -52,7 +52,20 @@ function bboxOf(geom: GeoJSON.Polygon | GeoJSON.MultiPolygon): [[number, number]
 
 // Start the heavy downloads immediately (in parallel) instead of waiting for React to mount
 // and the map style to load first.
-const maplibrePromise = typeof window !== "undefined" ? import("maplibre-gl") : null;
+/**
+ * MapLibre draws tiles in a Web Worker. In a production build its worker file isn't copied next to
+ * the library automatically, so we bundle it ourselves (`?worker&url`) and tell MapLibre where it is.
+ */
+function loadMaplibre() {
+  return Promise.all([
+    import("maplibre-gl"),
+    import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"),
+  ]).then(([lib, worker]) => {
+    lib.setWorkerUrl(worker.default);
+    return lib;
+  });
+}
+const maplibrePromise = typeof window !== "undefined" ? loadMaplibre() : null;
 const boundaryPromise = typeof window !== "undefined" ? loadIndiaBoundary() : null;
 
 const HL_LAYERS = ["state-hl-fill", "state-hl-glow", "state-hl-line"];
@@ -344,7 +357,7 @@ export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
     let ro: ResizeObserver | null = null;
 
     (async () => {
-      const lib = await (maplibrePromise ?? import("maplibre-gl"));
+      const lib = await (maplibrePromise ?? loadMaplibre());
       if (cancelled || !containerRef.current) return;
       libRef.current = lib;
       const map = new lib.Map({
