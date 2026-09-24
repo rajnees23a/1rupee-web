@@ -1,0 +1,306 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * 1Rupee.in design system
+ * Dark navy canvas, electric orange / lime / pink accents, playful rounded cards.
+ * All colors are oklch tokens. Never hardcode colors in components.
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-lime: var(--accent-lime);
+  --color-accent-pink: var(--accent-pink);
+  --color-accent-sky: var(--accent-sky);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --animate-digit-pop: digit-pop 0.5s ease-out;
+  --animate-rise-in: rise-in 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  --animate-soft-pulse: soft-pulse 2.4s ease-in-out infinite;
+  --animate-sheet-up: sheet-up 0.38s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  --animate-float-slow: float-slow 9s ease-in-out infinite;
+}
+
+:root {
+  --radius: 1.25rem;
+  --background: oklch(0.17 0.035 266);
+  --foreground: oklch(0.97 0.006 260);
+  --card: oklch(0.225 0.035 266);
+  --card-foreground: oklch(0.97 0.006 260);
+  --popover: oklch(0.205 0.035 266);
+  --popover-foreground: oklch(0.97 0.006 260);
+  --primary: oklch(0.76 0.18 53);
+  --primary-foreground: oklch(0.18 0.04 55);
+  --secondary: oklch(0.28 0.04 266);
+  --secondary-foreground: oklch(0.96 0.006 260);
+  --muted: oklch(0.26 0.035 266);
+  --muted-foreground: oklch(0.8 0.025 262); /* ~5.4:1 on cards — readable in sunlight */
+  --accent: oklch(0.76 0.18 53);
+  --accent-foreground: oklch(0.18 0.04 55);
+  --accent-lime: oklch(0.86 0.22 150);
+  --accent-pink: oklch(0.76 0.2 350);
+  --accent-sky: oklch(0.8 0.13 220);
+  --destructive: oklch(0.63 0.23 25);
+  --destructive-foreground: oklch(0.98 0.005 260);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.76 0.18 53);
+  --chart-1: oklch(0.76 0.18 53);
+  --chart-2: oklch(0.86 0.22 150);
+  --chart-3: oklch(0.76 0.2 350);
+  --chart-4: oklch(0.8 0.13 220);
+  --chart-5: oklch(0.85 0.17 90);
+  --sidebar: oklch(0.2 0.035 266);
+  --sidebar-foreground: oklch(0.97 0.006 260);
+  --sidebar-primary: oklch(0.76 0.18 53);
+  --sidebar-primary-foreground: oklch(0.18 0.04 55);
+  --sidebar-accent: oklch(0.28 0.04 266);
+  --sidebar-accent-foreground: oklch(0.96 0.006 260);
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: oklch(0.76 0.18 53);
+
+  --gradient-hot: linear-gradient(
+    135deg,
+    oklch(0.78 0.19 48) 0%,
+    oklch(0.74 0.2 20) 55%,
+    oklch(0.72 0.2 350) 100%
+  );
+  --gradient-night: radial-gradient(
+      120% 90% at 50% -10%,
+      oklch(0.3 0.09 285 / 0.85) 0%,
+      transparent 65%
+    ),
+    radial-gradient(90% 70% at 85% 110%, oklch(0.42 0.14 200 / 0.4) 0%, transparent 60%),
+    linear-gradient(180deg, oklch(0.17 0.035 266) 0%, oklch(0.13 0.03 266) 100%);
+  --shadow-glow: 0 0 0 1px oklch(1 0 0 / 0.07), 0 18px 50px -18px oklch(0.76 0.18 53 / 0.55);
+  --shadow-card: 0 20px 48px -24px oklch(0 0 0 / 0.8);
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+@keyframes digit-pop {
+  0% {
+    transform: translateY(0.5em) scale(0.9);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(-0.08em) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(3deg);
+  }
+}
+
+@utility surface-night {
+  background: var(--gradient-night);
+}
+
+@utility gradient-hot {
+  background-image: var(--gradient-hot);
+}
+
+@utility text-gradient-hot {
+  background-image: var(--gradient-hot);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility glass-card {
+  background: color-mix(in oklab, var(--card) 72%, transparent);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+@utility glow-ring {
+  box-shadow: var(--shadow-glow);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+}
+
+/* map popup + controls (MapLibre) */
+.india-map .maplibregl-popup-content {
+  background: color-mix(in oklab, var(--background) 88%, white 6%);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 0.7rem 0.9rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+.india-map .maplibregl-popup-tip { border-top-color: var(--border) !important; border-bottom-color: var(--border) !important; }
+.india-map .pp-name { font-weight: 700; font-size: 0.9rem; }
+.india-map .pp-place, .india-map .pp-meta { color: var(--muted-foreground); }
+/* Map placeholder: the India outline breathes softly while the map loads. */
+@keyframes india-breathe {
+  0%, 100% { filter: drop-shadow(0 0 4px rgb(255 138 48 / 0.35)); opacity: 0.75; }
+  50% { filter: drop-shadow(0 0 14px rgb(255 138 48 / 0.8)); opacity: 1; }
+}
+.map-loader-india { animation: india-breathe 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .map-loader-india { animation: none; } }
+
+/* Map credits: a small, quiet "i" that expands into a dark pill when tapped. */
+.india-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: color-mix(in oklab, var(--background) 82%, white 5%);
+  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+  font-size: 0.65rem;
+  line-height: 1.5;
+}
+.india-map .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact { min-height: 22px; border-radius: 999px; padding: 2px 26px 2px 8px; }
+.india-map .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { padding: 0; width: 22px; }
+.india-map .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact-show { background: color-mix(in oklab, var(--background) 90%, white 6%); }
+.india-map .maplibregl-ctrl-attrib a { color: inherit; text-decoration: none; }
+.india-map .maplibregl-ctrl-attrib a:hover { color: var(--foreground); }
+.india-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+  width: 20px; height: 20px; top: 0; right: 0;
+  background-image: none; background-color: transparent; filter: none; opacity: 1;
+  color: var(--muted-foreground); font: 600 11px/20px Georgia, serif; text-align: center;
+}
+.india-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button::before { content: "i"; }
+.india-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button:hover { color: var(--foreground); }
+/* Desktop: zoom + credits sit bottom-right, just left of the Top States / Live Activity rail. */
+/* Desktop: zoom + credits hug the right edge (same line as the right panel) and their
+   bottom lines up with the bottom nav bar. MapLibre adds a 10px margin, hence the calc. */
+@media (min-width: 768px) { .india-map .maplibregl-ctrl-bottom-right { bottom: calc(1rem - 10px); right: calc(1rem - 10px); } }
+@media (min-width: 1024px) { .india-map .maplibregl-ctrl-bottom-right { right: calc(1.5rem - 10px); } }
+/* hover previews never block the mouse */
+.india-map .hover-popup { pointer-events: none; }
+.india-map .pp-note { margin-top: 0.4rem; font-style: italic; color: var(--foreground); overflow-wrap: anywhere; }
+.india-map .pp-pixel { margin-top: 0.4rem; font-weight: 700; color: var(--primary); }
+.india-map .maplibregl-ctrl-group { background: color-mix(in oklab, var(--background) 80%, white 8%); border: 1px solid var(--border); border-radius: 0.9rem; overflow: hidden; }
+.india-map .maplibregl-ctrl-group button + button { border-top: 1px solid var(--border); }
+.india-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); opacity: 0.8; }
+
+/* "Report" link inside a dot popup */
+.pixel-popup .pp-report {
+  margin-top: 6px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: oklch(0.72 0.02 260);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.pixel-popup .pp-report:hover {
+  color: oklch(0.7 0.19 25);
+  text-decoration: underline;
+}
