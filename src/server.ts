@@ -46,6 +46,8 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    // Cloudflare Workers pass secrets/vars in `env` (not process.env) — expose them to our server code.
+    if (env && typeof env === "object") (globalThis as { __CF_ENV__?: unknown }).__CF_ENV__ = env;
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
