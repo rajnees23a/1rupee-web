@@ -7,7 +7,7 @@ import { PixelCard, type Pixel } from "@/components/PixelCard";
 import { Sheet } from "@/components/Sheet";
 import { StateLeaderboard, type StateRow as StateRowT } from "@/components/StateLeaderboard";
 import { GoogleSignInButton, type GoogleUser } from "@/components/GoogleSignInButton";
-import { getMe } from "@/lib/auth.functions";
+import { getMe, signOut } from "@/lib/auth.functions";
 import { confirmDotPayment, getMyDot, startDotPayment, type PublicDot } from "@/lib/pay.functions";
 import { RAZORPAY_TEST_MODE } from "@/lib/google-config";
 import { FEED_POLL_MS, FEED_URL, type Feed } from "@/lib/feed";
@@ -178,6 +178,12 @@ function Home() {
       .catch(() => {});
   }, []);
   const [note, setNote] = useState("");
+
+  // Sign out: clear the session cookie on the server, then reload so every trace of "me" resets.
+  const doSignOut = useCallback(async () => {
+    await signOut().catch(() => undefined);
+    window.location.reload();
+  }, []);
 
   // ---- LIVE feed: real verified dots, refreshed every 15 s -------------------------------
   const [stateCounts, setStateCounts] = useState<Record<string, number> | null>(null);
@@ -731,6 +737,14 @@ function Home() {
               {tourStep !== null ? "■ Stop tour" : "or explore India →"}
             </button>
           )}
+          {user?.verified && (
+            <p className="pointer-events-auto mt-2 text-[0.7rem] text-muted-foreground">
+              Signed in as <span className="font-semibold text-foreground">{user.firstName}</span> ·{" "}
+              <button onClick={() => void doSignOut()} className="font-semibold underline-offset-2 hover:text-foreground hover:underline">
+                Sign out
+              </button>
+            </p>
+          )}
         </section>
 
         {/* MAP — the star. One map instance: its own box on mobile, a fixed
@@ -1090,6 +1104,14 @@ function Home() {
             {user && (
               <p className="mt-1 text-xs text-muted-foreground">
                 Signed in as <span className="font-semibold text-foreground">{user.name}</span>
+                {user.verified && (
+                  <>
+                    {" "}·{" "}
+                    <button onClick={() => void doSignOut()} className="underline underline-offset-2 hover:text-foreground">
+                      Not you? Sign out
+                    </button>
+                  </>
+                )}
               </p>
             )}
             <div className="glass-card mt-5 rounded-3xl px-4 py-4">
