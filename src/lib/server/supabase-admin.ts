@@ -209,3 +209,33 @@ export async function latestPublicDots(limit: number): Promise<FeedDotRow[]> {
 export async function allStateCounts(): Promise<{ state: string; dots: number }[]> {
   return rest<{ state: string; dots: number }[]>("state_counts?select=state,dots&dots=gt.0");
 }
+
+// ── Razorpay webhook events (stored once per event id) ──────────────────────────────────
+
+/** Saves the event; returns false if we already have this event id (Razorpay retry). */
+export async function recordPaymentEvent(e: {
+  event_id: string;
+  event_type: string;
+  razorpay_order_id: string | null;
+  razorpay_payment_id: string | null;
+  payload: unknown;
+}): Promise<boolean> {
+  const rows = await rest<{ event_id: string }[]>("payment_events?on_conflict=event_id&select=event_id", {
+    method: "POST",
+    prefer: "resolution=ignore-duplicates,return=representation",
+    body: JSON.stringify(e),
+  });
+  return rows.length > 0;
+}
+
+export async function finishPaymentEvent(eventId: string, error: string | null): Promise<void> {
+  await rest(`payment_events?event_id=eq.${encodeURIComponent(eventId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ processed_at: new Date().toISOString(), error }),
+  });
+}
+
+/** Forget an event whose processing failed, so Razorpay's retry is processed again. */
+export async function forgetPaymentEvent(eventId: string): Promise<void> {
+  await rest(`payment_events?event_id=eq.${encodeURIComponent(eventId)}`, { method: "DELETE" });
+}
