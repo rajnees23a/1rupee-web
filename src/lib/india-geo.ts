@@ -130,4 +130,16 @@ export function privacyJitter(lon: number, lat: number, spread = 0.45) {
   };
 }
 
+/**
+ * Move a point a random distance (between minM and maxM metres) in a random direction.
+ * Used so a dot sits near you but never on your exact spot.
+ */
+export function offsetMeters(lon: number, lat: number, minM: number, maxM: number) {
+  const d = minM + Math.random() * (maxM - minM);
+  const a = Math.random() * 2 * Math.PI;
+  const dLat = (d * Math.cos(a)) / 111_320;
+  const dLon = (d * Math.sin(a)) / (111_320 * Math.cos((lat * Math.PI) / 180));
+  return { lon: lon + dLon, lat: lat + dLat };
+}
+
 export const INDIA_BOUNDS = { minLon: 68, maxLon: 97.5, minLat: 7.5, maxLat: 35.8 };

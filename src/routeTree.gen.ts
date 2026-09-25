@@ -15,6 +15,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RefundRouteImport } from './routes/refund'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as ApiDevCheckRouteImport } from './routes/api/dev-check'
 import { Route as ApiFeedRouteImport } from './routes/api/feed'
 import { Route as ApiRazorpayWebhookRouteImport } from './routes/api/razorpay-webhook'
 
@@ -48,6 +49,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiDevCheckRoute = ApiDevCheckRouteImport.update({
+  id: '/api/dev-check',
+  path: '/api/dev-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiFeedRoute = ApiFeedRouteImport.update({
   id: '/api/feed',
   path: '/api/feed',
@@ -66,6 +72,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/refund': typeof RefundRoute
   '/terms': typeof TermsRoute
+  '/api/dev-check': typeof ApiDevCheckRoute
   '/api/feed': typeof ApiFeedRoute
   '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
 }
@@ -76,6 +83,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/refund': typeof RefundRoute
   '/terms': typeof TermsRoute
+  '/api/dev-check': typeof ApiDevCheckRoute
   '/api/feed': typeof ApiFeedRoute
   '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
 }
@@ -87,6 +95,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/refund': typeof RefundRoute
   '/terms': typeof TermsRoute
+  '/api/dev-check': typeof ApiDevCheckRoute
   '/api/feed': typeof ApiFeedRoute
   '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
 }
@@ -99,6 +108,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/refund'
     | '/terms'
+    | '/api/dev-check'
     | '/api/feed'
     | '/api/razorpay-webhook'
   fileRoutesByTo: FileRoutesByTo
@@ -109,6 +119,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/refund'
     | '/terms'
+    | '/api/dev-check'
     | '/api/feed'
     | '/api/razorpay-webhook'
   id:
@@ -119,6 +130,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/refund'
     | '/terms'
+    | '/api/dev-check'
     | '/api/feed'
     | '/api/razorpay-webhook'
   fileRoutesById: FileRoutesById
@@ -130,6 +142,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   RefundRoute: typeof RefundRoute
   TermsRoute: typeof TermsRoute
+  ApiDevCheckRoute: typeof ApiDevCheckRoute
   ApiFeedRoute: typeof ApiFeedRoute
   ApiRazorpayWebhookRoute: typeof ApiRazorpayWebhookRoute
 }
@@ -178,6 +191,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/dev-check': {
+      id: '/api/dev-check'
+      path: '/api/dev-check'
+      fullPath: '/api/dev-check'
+      preLoaderRoute: typeof ApiDevCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/feed': {
       id: '/api/feed'
       path: '/api/feed'
@@ -202,6 +222,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   RefundRoute: RefundRoute,
   TermsRoute: TermsRoute,
+  ApiDevCheckRoute: ApiDevCheckRoute,
   ApiFeedRoute: ApiFeedRoute,
   ApiRazorpayWebhookRoute: ApiRazorpayWebhookRoute,
 }

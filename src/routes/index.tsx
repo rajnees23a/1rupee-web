@@ -17,7 +17,7 @@ import { LegalLinks } from "@/components/LegalPage";
 import { addDistricts, nearestCity, searchCities } from "@/lib/india-cities";
 import { loadIndiaBoundary } from "@/lib/india-boundary";
 import { SITE } from "@/lib/site-info";
-import { ALL_STATES, privacyJitter, type Place } from "@/lib/india-geo";
+import { ALL_STATES, offsetMeters, type Place } from "@/lib/india-geo";
 import {
   DEMO_MODE,
   DEMO_START_ONLINE,
@@ -30,6 +30,25 @@ import {
   type ActivityEvent,
   type MapDot,
 } from "@/lib/demo-feed";
+
+// Your exact dot spot lives ONLY in this browser (localStorage) — never sent to our server.
+type LonLat = { lon: number; lat: number };
+const EXACT_KEY = (n: number) => `1r_exact_${n}`;
+function saveExactSpot(n: number, s: LonLat) {
+  try {
+    localStorage.setItem(EXACT_KEY(n), JSON.stringify({ lon: +s.lon.toFixed(5), lat: +s.lat.toFixed(5) }));
+  } catch {
+    /* storage unavailable — the public spot is used */
+  }
+}
+function readExactSpot(n: number): LonLat | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(EXACT_KEY(n)) ?? "null") as Partial<LonLat> | null;
+    return v && typeof v.lon === "number" && typeof v.lat === "number" ? { lon: v.lon, lat: v.lat } : null;
+  } catch {
+    return null;
+  }
+}
 
 export const Route = createFileRoute("/")({
   head: () => {
@@ -88,7 +107,7 @@ const FAQ: [string, string][] = [
     "We'll publish regular impact updates on this site — how much was raised, where it went and what it did.",
   ],
   ["When does my dot appear?", "Right after your payment is verified on our server. Clicking a button alone never creates a dot."],
-  ["Can anyone see where I live?", "No. We only use a rough area around your city and randomly shift your dot inside a privacy zone. Your exact location is never stored or shown."],
+  ["Can anyone see where I live?", "No. Everyone else sees your dot about 50–100 metres away from where you are, in a random direction. Only you, on your own phone or laptop, see it at your exact spot — that exact spot never leaves your device."],
   ["What do other people see?", "Your first name, city and state, your dot number and your note. Never your email, surname or phone number."],
   ["Is my payment safe?", "Payments go through a licensed payment gateway using UPI or cards. We never see your card number, UPI PIN or bank password."],
   ["Can I change or remove my note?", "Yes — email us from the Contact page and we'll edit or remove it. We also remove notes that are abusive or share private details."],
@@ -188,6 +207,7 @@ function Home() {
   // ---- LIVE feed: real verified dots, refreshed every 15 s -------------------------------
   const [stateCounts, setStateCounts] = useState<Record<string, number> | null>(null);
   const myNumberRef = useRef<number | null>(null);
+  const myExactRef = useRef<{ lon: number; lat: number } | null>(null); // my exact spot (this browser only)
   const newestSeenRef = useRef(0);
   const feedLoadedRef = useRef(false);
 
@@ -196,10 +216,11 @@ function Home() {
     const first = !feedLoadedRef.current;
     const seen = newestSeenRef.current;
     const mine = myNumberRef.current;
+    const exact = myExactRef.current;
     const live: MapDot[] = f.dots.map(([n, lon, lat, name, city, state, at, fnote]) => ({
       id: n,
-      lon,
-      lat,
+      lon: n === mine && exact ? exact.lon : lon,
+      lat: n === mine && exact ? exact.lat : lat,
       born: !first && n > seen ? now : -1, // brand-new dots get the "just lit" glow
       ...(n === mine ? { mine: true } : {}),
       name,
@@ -355,12 +376,21 @@ function Home() {
   const [pickReason, setPickReason] = useState<null | "denied" | "unavailable" | "outside">(null);
   const [cityQuery, setCityQuery] = useState("");
   const locateToken = useRef(0);
+  // Real GPS fix (kept only in this browser tab). The PUBLIC dot goes ~50–100 m from here;
+  // only this browser remembers the exact spot, so only you see your dot exactly where you are.
+  const gpsRef = useRef<{ lon: number; lat: number } | null>(null);
+  const dotSpot = useCallback((p: Place) => {
+    const g = gpsRef.current;
+    return g ? offsetMeters(g.lon, g.lat, 50, 100) : offsetMeters(p.lon, p.lat, 300, 2500);
+  }, []);
 
   const choosePlace = useCallback((p: Place, viaLocation = false) => {
+    if (!viaLocation) gpsRef.current = null; // picked a city by hand → place the dot around that city
     setLocated(viaLocation);
     setPlace(p);
     setStep("note");
-    mapRef.current?.flyTo(p.lon, p.lat, 6);
+    const g = viaLocation ? gpsRef.current : null;
+    mapRef.current?.flyTo(g?.lon ?? p.lon, g?.lat ?? p.lat, g ? 11 : 6);
   }, []);
 
   const openPicker = useCallback((reason: null | "denied" | "unavailable" | "outside" = null) => {
@@ -395,16 +425,19 @@ function Home() {
     if (token !== locateToken.current) return;
     const { place: p, km } = nearestCity(pos.coords.longitude, pos.coords.latitude);
     if (km > 150) return openPicker("outside");
+    gpsRef.current = { lon: pos.coords.longitude, lat: pos.coords.latitude };
     choosePlace(p, true);
   }, [choosePlace, openPicker]);
 
   // Show a verified dot as "mine" on the map + as the Dot Card.
   const showMyDot = useCallback((d: PublicDot, live: boolean) => {
     myNumberRef.current = d.number;
+    const exact = readExactSpot(d.number); // only on the browser you lit it from
+    myExactRef.current = exact;
     const mine: MapDot = {
       id: DEMO_MODE ? nextId() : d.number,
-      lon: d.lon,
-      lat: d.lat,
+      lon: exact?.lon ?? d.lon,
+      lat: exact?.lat ?? d.lat,
       born: live ? performance.now() : -1,
       mine: true,
       name: d.name,
@@ -421,8 +454,8 @@ function Home() {
       state: d.state,
       name: d.name,
       note: d.note ?? undefined,
-      lon: d.lon,
-      lat: d.lat,
+      lon: exact?.lon ?? d.lon, // "View My Pixel" flies here; the shared card only shows a small India map
+      lat: exact?.lat ?? d.lat,
     });
   }, []);
 
@@ -441,7 +474,7 @@ function Home() {
     setStep("paying");
     // DEMO (no verified login): stands in for order → gateway → verified payment.
     window.setTimeout(() => {
-      const j = privacyJitter(place.lon, place.lat, 0.25);
+      const j = dotSpot(place);
       showMyDot(
         {
           number: claimPixel(),
@@ -458,7 +491,7 @@ function Home() {
       setPixels((p) => p + 1);
       setStep("success");
     }, 1600);
-  }, [place, user, note, showMyDot]);
+  }, [place, user, note, showMyDot, dotSpot]);
 
   const pay = useCallback(async () => {
     if (!place) return;
@@ -470,8 +503,9 @@ function Home() {
       setStep("found");
     };
     try {
-      // Privacy: the dot is placed at a random point in a zone around the city — never the exact spot.
-      const j = privacyJitter(place.lon, place.lat, 0.25);
+      // Privacy: the PUBLIC dot sits ~50–100 m from you (or around the picked city) — never the exact spot.
+      const j = dotSpot(place);
+      const exactSpot = gpsRef.current; // stays in this browser only
       let ref: number | undefined;
       try {
         ref = Number(sessionStorage.getItem("1r_ref")) || undefined;
@@ -513,6 +547,7 @@ function Home() {
               "We couldn't confirm the payment yet. If money was deducted, your dot will appear automatically — or it's refunded.",
             );
           }
+          if (exactSpot) saveExactSpot(done.dot.number, exactSpot);
           showMyDot(done.dot, true);
           setPixels((p) => Math.max(p + 1, done.dot.number));
           try {
@@ -530,7 +565,7 @@ function Home() {
     } catch {
       back("Couldn't open the payment window. Check your connection and try again.");
     }
-  }, [place, user, note, payDemo, showMyDot]);
+  }, [place, user, note, payDemo, showMyDot, dotSpot]);
 
   // ---- Pixel Card + personal link ------------------------------------------------------
   // The link opens the site, flies to this pixel and shows "X invited you". `p` doubles as the
