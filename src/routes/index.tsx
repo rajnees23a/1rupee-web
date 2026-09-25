@@ -352,7 +352,7 @@ function Home() {
       .catch(() => undefined);
   }, []);
   const [located, setLocated] = useState(false);
-  const [pickReason, setPickReason] = useState<null | "denied" | "outside">(null);
+  const [pickReason, setPickReason] = useState<null | "denied" | "unavailable" | "outside">(null);
   const [cityQuery, setCityQuery] = useState("");
   const locateToken = useRef(0);
 
@@ -363,27 +363,39 @@ function Home() {
     mapRef.current?.flyTo(p.lon, p.lat, 6);
   }, []);
 
-  const openPicker = useCallback((reason: null | "denied" | "outside" = null) => {
+  const openPicker = useCallback((reason: null | "denied" | "unavailable" | "outside" = null) => {
     locateToken.current++; // ignore a location answer that arrives later
     setPickReason(reason);
     setCityQuery("");
     setStep("pick");
   }, []);
 
-  const locate = useCallback(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) return openPicker("denied");
+  const locate = useCallback(async () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return openPicker("unavailable");
     const token = ++locateToken.current;
     setStep("locating");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
+    const ask = (timeout: number) =>
+      new Promise<GeolocationPosition>((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, { timeout, maximumAge: 600000 }),
+      );
+    let pos: GeolocationPosition;
+    try {
+      // Laptops (Wi-Fi based location) can take 10+ seconds for the first fix — be patient.
+      pos = await ask(15000);
+    } catch (e) {
+      if (token !== locateToken.current) return;
+      if ((e as GeolocationPositionError).code === 1) return openPicker("denied");
+      try {
+        pos = await ask(20000); // one more try before giving up
+      } catch (e2) {
         if (token !== locateToken.current) return;
-        const { place: p, km } = nearestCity(pos.coords.longitude, pos.coords.latitude);
-        if (km > 150) return openPicker("outside");
-        choosePlace(p, true);
-      },
-      () => token === locateToken.current && openPicker("denied"),
-      { timeout: 7000, maximumAge: 600000 },
-    );
+        return openPicker((e2 as GeolocationPositionError).code === 1 ? "denied" : "unavailable");
+      }
+    }
+    if (token !== locateToken.current) return;
+    const { place: p, km } = nearestCity(pos.coords.longitude, pos.coords.latitude);
+    if (km > 150) return openPicker("outside");
+    choosePlace(p, true);
   }, [choosePlace, openPicker]);
 
   // Show a verified dot as "mine" on the map + as the Dot Card.
@@ -1002,7 +1014,9 @@ function Home() {
             <p className="font-display text-center text-2xl font-bold">Where should your dot glow?</p>
             <p className="mt-1 text-center text-sm text-muted-foreground">
               {pickReason === "denied"
-                ? "We couldn't get your location — no problem, just pick your city."
+                ? "Location is turned off for this site — no problem, just pick your city."
+                : pickReason === "unavailable"
+                  ? "Your device couldn't find its location right now — just pick your city."
                 : pickReason === "outside"
                   ? "Looks like you're outside India right now — pick the city your dot should light up."
                   : "Pick the city closest to you."}
