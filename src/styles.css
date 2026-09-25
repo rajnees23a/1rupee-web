@@ -215,6 +215,10 @@
 
   html {
     color-scheme: dark;
+    /* The PAGE never pinch/double-tap zooms — only the map zooms (MapLibre handles its own gestures). */
+    touch-action: pan-x pan-y;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {

@@ -173,6 +173,18 @@ function Home() {
   const board = usePersistentToggle("1r_board_hidden");
   const feedOpen = feed.open;
 
+  // iPhone Safari ignores "maximum-scale" for pinch — block its page-zoom gestures.
+  // The map keeps pinch-zoom: MapLibre uses touch events, not these gesture events.
+  useEffect(() => {
+    const stop = (e: Event) => e.preventDefault();
+    document.addEventListener("gesturestart", stop, { passive: false });
+    document.addEventListener("gesturechange", stop, { passive: false });
+    return () => {
+      document.removeEventListener("gesturestart", stop);
+      document.removeEventListener("gesturechange", stop);
+    };
+  }, []);
+
   // Signed-in user + the public note for their dot.
   const [user, setUser] = useState<GoogleUser | null>(null);
   // Already logged in on this browser? (session cookie) — skip the Google step.
@@ -1012,8 +1024,8 @@ function Home() {
           <div className="text-center">
             <p className="font-display text-2xl font-bold">Find your place on India's map</p>
             <p className="mt-2 text-sm text-muted-foreground">
-              We use a rough area only — never your exact location. Your dot is placed inside a
-              privacy-safe zone around your city.
+              Your exact location is never shown to anyone. Others see your dot about 50–100 m away
+              from where you are — only you see it at your exact spot.
             </p>
             <button
               onClick={locate}
