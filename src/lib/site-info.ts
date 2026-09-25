@@ -17,10 +17,4 @@ export const SITE = {
   /** Courts for disputes (Terms). */
   jurisdictionCity: "[City]",
   lastUpdated: "24 September 2026",
-  /** Part of every ₹1 goes to a brighter future for India. Fill in before launch. */
-  impact: {
-    share: "[X]%",
-    partner: "[Partner NGO / organisation name]",
-    cause: "education and meals for children from poor families",
-  },
 };

@@ -30,10 +30,8 @@ function Terms() {
           crypto-asset/NFT, or ownership of any land or map area, and it has no resale or monetary value.
         </p>
         <p>
-          <strong>Brighter future for India:</strong> {SITE.impact.share} of every ₹1 received is set aside for{" "}
-          {SITE.impact.cause}, through {SITE.impact.partner}. Because your ₹1 is a payment for your dot, it is not a
-          donation to you or us and is not eligible for tax deduction (such as under Section 80G). We publish impact
-          updates on this site.
+          Your ₹1 is a payment for your dot. It is not a donation or charity and is not eligible for tax deduction
+          (such as under Section 80G).
         </p>
       </Section>
 

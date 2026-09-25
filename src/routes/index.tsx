@@ -16,7 +16,6 @@ import { renderPixelCard } from "@/lib/pixel-card";
 import { LegalLinks } from "@/components/LegalPage";
 import { addDistricts, nearestCity, searchCities } from "@/lib/india-cities";
 import { loadIndiaBoundary } from "@/lib/india-boundary";
-import { SITE } from "@/lib/site-info";
 import { ALL_STATES, offsetMeters, type Place } from "@/lib/india-geo";
 import {
   DEMO_MODE,
@@ -96,15 +95,11 @@ const FAQ: [string, string][] = [
   ["Is it really just ₹1?", "Yes. One time, no subscription, no auto-debit, no hidden charges."],
   [
     "Where does my ₹1 go?",
-    `Your ₹1 lights up your dot and keeps the map running — and ${SITE.impact.share} of every rupee goes towards a brighter future for India: ${SITE.impact.cause}, through ${SITE.impact.partner}.`,
+    "Your ₹1 lights up your dot and keeps the map, servers and payments running.",
   ],
   [
     "Is it a donation?",
-    "Not exactly — your ₹1 is a payment for your dot, so it isn't a tax-deductible (80G) donation. But a part of every rupee goes to children who need it most.",
-  ],
-  [
-    "How do I know the money reaches kids?",
-    "We'll publish regular impact updates on this site — how much was raised, where it went and what it did.",
+    "No — your ₹1 is a payment for your dot on the map. It isn't a donation or charity, and it isn't tax-deductible.",
   ],
   ["When does my dot appear?", "Right after your payment is verified on our server. Clicking a button alone never creates a dot."],
   ["Can anyone see where I live?", "No. Everyone else sees your dot about 50–100 metres away from where you are, in a random direction. Only you, on your own phone or laptop, see it at your exact spot — that exact spot never leaves your device."],
@@ -1477,15 +1472,9 @@ function Home() {
             </li>
           ))}
         </ol>
-        <div className="mt-4 rounded-2xl border border-accent-lime/30 bg-accent-lime/5 px-4 py-3 text-sm">
-          <span className="font-semibold text-accent-lime">🌱 A brighter future for India</span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            {SITE.impact.share} of every ₹1 goes towards {SITE.impact.cause}, through {SITE.impact.partner}.
-          </span>
-        </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          A fun internet project — not an NGO, government scheme, crypto/NFT or investment. Your ₹1 lights up your dot,
-          keeps the map running and helps a child.
+          A fun internet project — not an NGO, government scheme, crypto/NFT or investment. Your ₹1 lights up your dot
+          and keeps the map running.
         </p>
         <LegalLinks className="mt-4" />
       </Sheet>
