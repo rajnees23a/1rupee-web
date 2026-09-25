@@ -18,9 +18,11 @@ function Contact() {
         </p>
       </Section>
 
-      <Section title="Phone">
-        <p>{SITE.phone}</p>
-      </Section>
+      {SITE.phone && (
+        <Section title="Phone">
+          <p>{SITE.phone}</p>
+        </Section>
+      )}
 
       <Section title="Report a note or name">
         <p>
@@ -37,7 +39,7 @@ function Contact() {
         </p>
       </Section>
 
-      <Section title="Registered address">
+      <Section title="Address">
         <p>
           {SITE.legalName}
           <br />
