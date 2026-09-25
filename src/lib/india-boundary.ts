@@ -1,10 +1,7 @@
 /**
  * India boundary + state lines, decoded from TopoJSON (official outline incl.
- * all of J&K and Ladakh). Self-hosted file is tried first; the CDN copy is a
- * fallback so the map still works before the file is added to /public.
- *
- * Self-host (recommended for production), from the project folder:
- *   curl -L -o public/geo/india.topo.json https://cdn.jsdelivr.net/gh/udit-001/india-maps-data@main/topojson/india.json
+ * all of J&K and Ladakh). Served from our own site (public/geo/india.topo.json,
+ * from github.com/udit-001/india-maps-data); the CDN copy is only a fallback.
  */
 
 const SOURCES = [

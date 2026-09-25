@@ -7,6 +7,7 @@ import { PixelCard, type Pixel } from "@/components/PixelCard";
 import { Sheet } from "@/components/Sheet";
 import { StateLeaderboard, type StateRow as StateRowT } from "@/components/StateLeaderboard";
 import { GoogleSignInButton, type GoogleUser } from "@/components/GoogleSignInButton";
+import { UserMenu } from "@/components/UserMenu";
 import { getMe, signOut } from "@/lib/auth.functions";
 import { confirmDotPayment, getMyDot, startDotPayment, type PublicDot } from "@/lib/pay.functions";
 import { RAZORPAY_TEST_MODE } from "@/lib/google-config";
@@ -196,7 +197,7 @@ function Home() {
               sub: "",
               name: me.firstName,
               firstName: me.firstName,
-              email: "",
+              email: me.email,
               ...(me.picture ? { picture: me.picture } : {}),
             },
         );
@@ -380,7 +381,7 @@ function Home() {
       .catch(() => undefined);
   }, []);
   const [located, setLocated] = useState(false);
-  const [pickReason, setPickReason] = useState<null | "denied" | "unavailable" | "outside">(null);
+  const [pickReason, setPickReason] = useState<null | "denied" | "unavailable" | "outside" | "rough">(null);
   const [cityQuery, setCityQuery] = useState("");
   const locateToken = useRef(0);
   // Real GPS fix (kept only in this browser tab). The PUBLIC dot goes ~50–100 m from here;
@@ -400,7 +401,7 @@ function Home() {
     mapRef.current?.flyTo(g?.lon ?? p.lon, g?.lat ?? p.lat, g ? 11 : 6);
   }, []);
 
-  const openPicker = useCallback((reason: null | "denied" | "unavailable" | "outside" = null) => {
+  const openPicker = useCallback((reason: null | "denied" | "unavailable" | "outside" | "rough" = null) => {
     locateToken.current++; // ignore a location answer that arrives later
     setPickReason(reason);
     setCityQuery("");
@@ -413,7 +414,8 @@ function Home() {
     setStep("locating");
     const ask = (timeout: number) =>
       new Promise<GeolocationPosition>((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject, { timeout, maximumAge: 600000 }),
+        // only reuse a fix from the last minute — older cached positions are often wrong
+        navigator.geolocation.getCurrentPosition(resolve, reject, { timeout, maximumAge: 60000 }),
       );
     let pos: GeolocationPosition;
     try {
@@ -430,6 +432,10 @@ function Home() {
       }
     }
     if (token !== locateToken.current) return;
+    // Don't trust a fix we can't rely on: accuracy 0 means a faked/overridden location
+    // (browser tools, extensions), and > 25 km is just a rough IP guess. Let them pick instead.
+    const acc = pos.coords.accuracy;
+    if (!(acc > 0) || acc > 25000) return openPicker("rough");
     const { place: p, km } = nearestCity(pos.coords.longitude, pos.coords.latitude);
     if (km > 150) return openPicker("outside");
     gpsRef.current = { lon: pos.coords.longitude, lat: pos.coords.latitude };
@@ -466,13 +472,43 @@ function Home() {
     });
   }, []);
 
+  // Signed in from the top-right button → if they already have a dot, fly to it and say hi.
+  const welcomeRef = useRef(false);
+  const [welcome, setWelcome] = useState<string | null>(null);
+  useEffect(() => {
+    if (!welcome) return;
+    const t = window.setTimeout(() => setWelcome(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [welcome]);
+  const signedInFromHeader = useCallback((u: GoogleUser) => {
+    welcomeRef.current = true;
+    setUser(u);
+  }, []);
+
   // Logged in on this browser and already has a dot? Show it.
   useEffect(() => {
     if (!user?.verified) return;
     getMyDot()
-      .then((d) => d && showMyDot(d, false))
-      .catch(() => undefined);
+      .then((d) => {
+        if (!d) return;
+        showMyDot(d, false);
+        if (welcomeRef.current) {
+          welcomeRef.current = false;
+          setWelcome(`Welcome back! You're Dot #${formatIN(d.number)} 🎉`);
+          window.setTimeout(() => mapRef.current?.focusMine(), 300);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        welcomeRef.current = false;
+      });
   }, [user?.verified, showMyDot]);
+
+  const viewMyDot = useCallback(() => {
+    stopTourRef.current?.();
+    mapRef.current?.focusMine();
+    document.querySelector(".india-map")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
 
   const [payError, setPayError] = useState<string | null>(null);
 
@@ -698,7 +734,8 @@ function Home() {
               </span>
             )}
           </div>
-          <div className="pointer-events-auto glass-card flex items-center gap-2 rounded-full px-3 py-1.5 text-xs">
+          <div className="pointer-events-auto flex items-center gap-2">
+          <div className="glass-card flex items-center gap-2 rounded-full px-3 py-1.5 text-xs">
             <span className="relative flex size-2">
               <span className="animate-soft-pulse absolute inline-flex size-full rounded-full bg-accent-lime" />
               <span className="relative inline-flex size-2 rounded-full bg-accent-lime" />
@@ -712,7 +749,20 @@ function Home() {
               <span className="font-semibold tracking-widest">LIVE</span>
             )}
           </div>
+          <UserMenu
+            user={user}
+            dotNumber={pixel?.number ?? null}
+            onSignedIn={signedInFromHeader}
+            onViewDot={viewMyDot}
+            onSignOut={() => void doSignOut()}
+          />
+          </div>
         </header>
+        {welcome && (
+          <div className="pointer-events-none fixed inset-x-0 top-16 z-50 flex justify-center px-4">
+            <p className="glass-card animate-rise-in rounded-full px-4 py-2 text-sm font-semibold">{welcome}</p>
+          </div>
+        )}
 
         {/* hero */}
         <section
@@ -790,14 +840,6 @@ function Home() {
             >
               {tourStep !== null ? "■ Stop tour" : "or explore India →"}
             </button>
-          )}
-          {user?.verified && (
-            <p className="pointer-events-auto mt-2 text-[0.7rem] text-muted-foreground">
-              Signed in as <span className="font-semibold text-foreground">{user.firstName}</span> ·{" "}
-              <button onClick={() => void doSignOut()} className="font-semibold underline-offset-2 hover:text-foreground hover:underline">
-                Sign out
-              </button>
-            </p>
           )}
         </section>
 
@@ -1061,6 +1103,8 @@ function Home() {
                   ? "Your device couldn't find its location right now — just pick your city."
                 : pickReason === "outside"
                   ? "Looks like you're outside India right now — pick the city your dot should light up."
+                : pickReason === "rough"
+                  ? "Your device could only give a rough location — pick your city so your dot lands in the right place."
                   : "Pick the city closest to you."}
             </p>
             <input
@@ -1159,12 +1203,12 @@ function Home() {
             </p>
             {user && (
               <p className="mt-1 text-xs text-muted-foreground">
-                Signed in as <span className="font-semibold text-foreground">{user.name}</span>
+                Paying as <span className="font-semibold text-foreground">{user.firstName}</span>
                 {user.verified && (
                   <>
                     {" "}·{" "}
                     <button onClick={() => void doSignOut()} className="underline underline-offset-2 hover:text-foreground">
-                      Not you? Sign out
+                      Not you?
                     </button>
                   </>
                 )}

@@ -12,7 +12,8 @@ import { AuthError, verifyGoogleIdToken } from "@/lib/server/google-id-token";
 import { ConfigError, getUserById, upsertGoogleUser } from "@/lib/server/supabase-admin";
 import { createSession, readSession, SESSION_COOKIE, SESSION_DAYS } from "@/lib/server/session";
 
-export type Me = { userId: string; firstName: string; picture: string | null };
+/** Only ever returned to the signed-in user themself — email is never public. */
+export type Me = { userId: string; firstName: string; email: string; picture: string | null };
 
 export type SignInResult =
   | { ok: true; me: Me }
@@ -39,7 +40,7 @@ export const signInWithGoogle = createServerFn({ method: "POST" })
         path: "/",
         maxAge: SESSION_DAYS * 86400,
       });
-      return { ok: true, me: { userId: user.id, firstName: user.display_name, picture: user.avatar_url } };
+      return { ok: true, me: { userId: user.id, firstName: user.display_name, email: user.email, picture: user.avatar_url } };
     } catch (err) {
       if (err instanceof AuthError) return { ok: false, reason: "invalid" };
       if (err instanceof ConfigError) {
@@ -57,7 +58,7 @@ export const getMe = createServerFn({ method: "GET" }).handler(async (): Promise
     if (!uid) return null;
     const user = await getUserById(uid);
     if (!user || user.is_banned) return null;
-    return { userId: user.id, firstName: user.display_name, picture: user.avatar_url };
+    return { userId: user.id, firstName: user.display_name, email: user.email, picture: user.avatar_url };
   } catch {
     return null;
   }

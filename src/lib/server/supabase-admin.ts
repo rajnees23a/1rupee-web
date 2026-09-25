@@ -48,6 +48,7 @@ export async function countRows(pathWithFilter: string): Promise<number> {
 export type DbUser = {
   id: string;
   display_name: string;
+  email: string;
   avatar_url: string | null;
   is_banned: boolean;
 };
@@ -60,7 +61,7 @@ export async function upsertGoogleUser(p: {
   givenName: string;
   picture: string | null;
 }): Promise<DbUser> {
-  const rows = await rest<DbUser[]>("users?on_conflict=google_sub&select=id,display_name,avatar_url,is_banned", {
+  const rows = await rest<DbUser[]>("users?on_conflict=google_sub&select=id,display_name,email,avatar_url,is_banned", {
     method: "POST",
     prefer: "resolution=merge-duplicates,return=representation",
     body: JSON.stringify({
@@ -78,7 +79,7 @@ export async function upsertGoogleUser(p: {
 
 export async function getUserById(id: string): Promise<DbUser | null> {
   const rows = await rest<DbUser[]>(
-    `users?id=eq.${encodeURIComponent(id)}&select=id,display_name,avatar_url,is_banned&limit=1`,
+    `users?id=eq.${encodeURIComponent(id)}&select=id,display_name,email,avatar_url,is_banned&limit=1`,
   );
   return rows[0] ?? null;
 }

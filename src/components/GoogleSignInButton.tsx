@@ -11,6 +11,10 @@ import { signInWithGoogle } from "@/lib/auth.functions";
  *
  * After Google returns an ID token, our server verifies it (signInWithGoogle), saves the
  * user in the database and sets a session cookie.
+ *
+ * Several buttons can be on screen at once (the header "Sign in" and the one in the payment
+ * flow). Google's library keeps ONE global callback, so we initialise it once here and hand
+ * the result to every mounted button — each one then runs its own onSignedIn.
  */
 
 export type GoogleUser = {
@@ -85,70 +89,155 @@ const ERRORS: Record<string, string> = {
   not_configured: "Login server isn't set up yet.",
 };
 
-export function GoogleSignInButton({ onSignedIn }: { onSignedIn: (u: GoogleUser) => void }) {
+// ---- one shared Google callback for every button on the page ---------------------------
+
+type Listener = {
+  onBusy: (busy: boolean) => void;
+  onError: (msg: string | null) => void;
+  onSignedIn: (u: GoogleUser) => void;
+};
+const listeners = new Set<Listener>();
+let initialised = false;
+
+async function handleCredential(res: GsiCredentialResponse) {
+  const each = (fn: (l: Listener) => void) => [...listeners].forEach(fn);
+  const local = decodeIdToken(res.credential);
+  if (!local) return each((l) => l.onError(ERRORS.invalid!));
+  each((l) => {
+    l.onError(null);
+    l.onBusy(true);
+  });
+  try {
+    const r = await signInWithGoogle({ data: { idToken: res.credential } });
+    if (r.ok) {
+      const u: GoogleUser = {
+        ...local,
+        verified: true,
+        userId: r.me.userId,
+        firstName: r.me.firstName,
+        email: r.me.email || local.email,
+      };
+      each((l) => l.onSignedIn(u));
+    } else if (r.reason === "not_configured" && import.meta.env.DEV) {
+      // Dev only: keep the flow testable until the Supabase secret key is added.
+      console.warn("[auth] SUPABASE_SECRET_KEY missing in .env.local — continuing without saving the user.");
+      each((l) => l.onSignedIn(local));
+    } else {
+      each((l) => l.onError(ERRORS[r.reason] ?? ERRORS.server!));
+    }
+  } catch {
+    each((l) => l.onError(ERRORS.server!));
+  } finally {
+    each((l) => l.onBusy(false));
+  }
+}
+
+function ensureInit(g: Gsi) {
+  if (initialised) return;
+  initialised = true;
+  g.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    ux_mode: "popup",
+    auto_select: false,
+    itp_support: true,
+    use_fedcm_for_button: true,
+    callback: (res: GsiCredentialResponse) => void handleCredential(res),
+  });
+}
+
+/**
+ * variant "full"    — big white "Continue with Google" pill (payment flow)
+ * variant "compact" — small "Sign in" pill for the top bar
+ */
+export function GoogleSignInButton({
+  onSignedIn,
+  variant = "full",
+}: {
+  onSignedIn: (u: GoogleUser) => void;
+  variant?: "full" | "compact";
+}) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const cbRef = useRef(onSignedIn);
   cbRef.current = onSignedIn;
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const compact = variant === "compact";
 
   useEffect(() => {
     if (!GOOGLE_CONFIGURED) return;
     let cancelled = false;
-
-    const handleCredential = async (res: GsiCredentialResponse) => {
-      const local = decodeIdToken(res.credential);
-      if (!local) return setError(ERRORS.invalid!);
-      setError(null);
-      setBusy(true);
-      try {
-        const r = await signInWithGoogle({ data: { idToken: res.credential } });
-        if (r.ok) {
-          cbRef.current({ ...local, verified: true, userId: r.me.userId, firstName: r.me.firstName });
-        } else if (r.reason === "not_configured" && import.meta.env.DEV) {
-          // Dev only: keep the flow testable until the Supabase secret key is added.
-          console.warn("[auth] SUPABASE_SECRET_KEY missing in .env.local — continuing without saving the user.");
-          cbRef.current(local);
-        } else {
-          setError(ERRORS[r.reason] ?? ERRORS.server!);
-        }
-      } catch {
-        setError(ERRORS.server!);
-      } finally {
-        setBusy(false);
-      }
+    const me: Listener = {
+      onBusy: (b) => !cancelled && setBusy(b),
+      onError: (m) => !cancelled && setError(m),
+      onSignedIn: (u) => !cancelled && cbRef.current(u),
     };
+    listeners.add(me);
 
     loadGsi()
       .then((g) => {
         const el = overlayRef.current;
         if (cancelled || !el) return;
-        g.accounts.id.initialize({
-          client_id: GOOGLE_CLIENT_ID,
-          ux_mode: "popup",
-          auto_select: false,
-          itp_support: true,
-          use_fedcm_for_button: true,
-          callback: (res: GsiCredentialResponse) => void handleCredential(res),
-        });
+        ensureInit(g);
         g.accounts.id.renderButton(el, {
           type: "standard",
           theme: "outline",
-          size: "large",
-          text: "continue_with",
+          size: compact ? "medium" : "large",
+          text: compact ? "signin" : "continue_with",
           shape: "pill",
-          width: Math.min(Math.max(el.clientWidth, 200), 400),
+          width: compact ? Math.max(el.clientWidth, 120) : Math.min(Math.max(el.clientWidth, 200), 400),
         });
         setReady(true);
       })
-      .catch(() => setError("Couldn't load Google sign-in. Check your connection and try again."));
+      .catch(() => !cancelled && setError("Couldn't load Google sign-in. Check your connection and try again."));
     return () => {
       cancelled = true;
+      listeners.delete(me);
     };
-  }, []);
+  }, [compact]);
 
   if (!GOOGLE_CONFIGURED) return null;
+
+  if (compact) {
+    return (
+      <div className="relative">
+        <div className="group relative h-9 w-[6.5rem]">
+          {/* what people see */}
+          <div
+            aria-hidden
+            className={[
+              "pointer-events-none flex h-full w-full items-center justify-center gap-2 rounded-full",
+              "bg-white text-xs font-semibold tracking-tight text-[#1f1f1f]",
+              "shadow-[0_8px_22px_-10px_rgba(255,110,140,0.6)] ring-1 ring-white/30",
+              "transition duration-200 group-hover:-translate-y-px group-active:scale-[0.98]",
+              ready && !busy ? "" : "opacity-80",
+            ].join(" ")}
+          >
+            {busy ? (
+              <span className="size-3.5 animate-spin rounded-full border-2 border-[#1f1f1f]/20 border-t-[#1f1f1f]" />
+            ) : (
+              <GoogleG className="size-4" />
+            )}
+            Sign in
+          </div>
+          {/* Google's real button — invisible, on top, receives the click */}
+          <div
+            ref={overlayRef}
+            className={[
+              "absolute inset-0 flex origin-center scale-y-[1.3] items-center justify-center overflow-hidden rounded-full opacity-[0.01]",
+              busy ? "pointer-events-none" : "",
+            ].join(" ")}
+            title="Sign in with Google"
+          />
+        </div>
+        {error && (
+          <p className="glass-card absolute top-full right-0 mt-2 w-56 rounded-2xl px-3 py-2 text-[0.7rem] text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -193,9 +282,9 @@ export function GoogleSignInButton({ onSignedIn }: { onSignedIn: (u: GoogleUser)
   );
 }
 
-function GoogleG() {
+function GoogleG({ className = "size-5" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" className="size-5 shrink-0" aria-hidden>
+    <svg viewBox="0 0 48 48" className={`${className} shrink-0`} aria-hidden>
       <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
       <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
       <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
