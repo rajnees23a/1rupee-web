@@ -57,11 +57,11 @@ export function StateLeaderboard({
     <div className="glass-card rounded-3xl p-3">
       <div className="mb-2 flex items-center justify-between px-1">
         <span className="text-[0.62rem] font-bold tracking-[0.25em] text-muted-foreground">
-          TOP STATES
+          WHO'S LIGHTING UP?
         </span>
         <button
           onClick={onHide}
-          aria-label={hideLabel.startsWith("Close") ? "Close" : "Hide top states"}
+          aria-label={hideLabel.startsWith("Close") ? "Close" : "Hide who's lighting up"}
           className="rounded-full px-2 py-0.5 text-[0.65rem] font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
         >
           {hideLabel}
@@ -110,7 +110,7 @@ export function StateLeaderboard({
               {r.count ? (
                 <span className="shrink-0 font-semibold text-primary tabular-nums">{formatIN(r.count)}</span>
               ) : (
-                <span className="shrink-0 text-[0.65rem] font-semibold text-accent-lime">Be the first ✨</span>
+                <span className="shrink-0 text-[0.65rem] font-semibold text-accent-lime">Up for grabs ✨</span>
               )}
             </li>
           ))}
@@ -129,10 +129,10 @@ export function StateLeaderboard({
           <span className="text-sm leading-none">🌑</span>
           <span className="min-w-0 flex-1">
             <span className="text-muted-foreground">
-              {dark.length} {dark.length === 1 ? "state" : "states"} still dark ·{" "}
+              {dark.length} {dark.length === 1 ? "state waiting for its" : "states waiting for their"} first dot 👀 ·{" "}
             </span>
             <span key={darkName} className="animate-rise-in inline-block font-semibold text-accent-lime">
-              Be the first from {darkName}!
+              {darkName}, you up? 👋
             </span>
           </span>
         </button>

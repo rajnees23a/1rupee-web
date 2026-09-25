@@ -6,7 +6,7 @@
 import { loadIndiaBoundary } from "@/lib/india-boundary";
 import { formatIN } from "@/lib/demo-feed";
 
-export const SITE_HOST = "1rupee.in";
+export const SITE_HOST = "ekdiya.in";
 
 export type CardData = {
   number: number;

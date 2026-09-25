@@ -68,8 +68,8 @@ function Terms() {
 
       <Section title="6. Location">
         <p>
-          We only use an approximate area (around your city) to place your dot, and we randomly shift it within a
-          privacy zone. We never show your exact location. See the <a className="text-primary" href="/privacy">Privacy Policy</a>.
+          We use your location only with your permission. Everyone else sees your dot about 50–100 metres away from
+          where you are, in a random direction — never your exact spot. Your exact spot stays only on your own device. See the <a className="text-primary" href="/privacy">Privacy Policy</a>.
         </p>
       </Section>
 

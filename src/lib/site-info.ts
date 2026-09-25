@@ -4,16 +4,16 @@
  * check these pages when approving your account.
  */
 export const SITE = {
-  name: "1Rupee.in",
-  url: "https://1rupee.in",
+  name: "Ek Diya",
+  url: "https://ekdiya.in",
   /** Legal name of the person or company that runs the site and receives the ₹1. */
   legalName: "[Your registered business / owner name]",
   address: "[Business address, City, State, PIN code]",
-  email: "hello@1rupee.in",
+  email: "hello@ekdiya.in",
   phone: "[+91 phone number]",
   /** India's IT Rules & DPDP Act expect a named grievance officer. */
   grievanceOfficer: "[Grievance officer name]",
-  grievanceEmail: "grievance@1rupee.in",
+  grievanceEmail: "grievance@ekdiya.in",
   /** Courts for disputes (Terms). */
   jurisdictionCity: "[City]",
   lastUpdated: "24 September 2026",

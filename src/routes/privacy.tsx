@@ -19,8 +19,9 @@ function Privacy() {
             <strong>From Google sign-in:</strong> your name, email address and profile picture.
           </li>
           <li>
-            <strong>Approximate location:</strong> with your permission, your browser's location, which we immediately
-            reduce to the nearest city/area. Exact GPS coordinates are not stored.
+            <strong>Approximate location:</strong> with your permission, your browser's location. Before anything is
+            sent to us it is moved 50–100 metres in a random direction; your exact GPS position stays only in your own
+            browser and is never sent to or stored on our servers.
           </li>
           <li>
             <strong>What you write:</strong> your note for strangers.
@@ -40,7 +41,7 @@ function Privacy() {
         <p>
           Your <strong>first name</strong>, <strong>city and state</strong>, <strong>Dot number</strong>, the time you
           joined and your <strong>note</strong> are visible to anyone on the map and on your shareable Dot Card. Your dot
-          is placed at a randomly shifted point inside a privacy zone around your city. Your email, surname, phone and exact
+          is shown about 50–100 metres away from where you are, in a random direction. Your email, surname, phone and exact
           location are never shown.
         </p>
       </Section>

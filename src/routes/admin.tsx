@@ -18,7 +18,7 @@ import { formatIN } from "@/lib/demo-feed";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
-    meta: [{ title: "Admin — 1Rupee.in" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [{ title: "Admin — Ek Diya" }, { name: "robots", content: "noindex, nofollow" }],
   }),
   component: Admin,
 });
@@ -82,7 +82,7 @@ function Admin() {
             <span className="gradient-hot font-display grid size-9 place-items-center rounded-2xl text-sm font-bold text-primary-foreground">
               ₹1
             </span>
-            <span className="font-display text-sm font-semibold">1Rupee.in · Admin</span>
+            <span className="font-display text-sm font-semibold">Ek Diya · Admin</span>
           </a>
           {gate === "ok" && (
             <button onClick={() => void refresh()} className="rounded-full px-3 py-1 text-xs font-semibold text-muted-foreground hover:bg-secondary">

@@ -52,7 +52,7 @@ function readExactSpot(n: number): LonLat | null {
 
 export const Route = createFileRoute("/")({
   head: () => {
-    const title = "1Rupee.in — One Rupee. One Dot. One India.";
+    const title = "Ek Diya — One Rupee. One Dot. One India.";
     const description =
       "Light up your own glowing dot on India's map for just ₹1. Watch the country light up, state by state.";
     const image = `${SITE_URL}/og-image.png`;
@@ -61,7 +61,7 @@ export const Route = createFileRoute("/")({
         { title },
         { name: "description", content: description },
         // Link previews (WhatsApp, Instagram, Facebook, LinkedIn, X/Twitter, iMessage…)
-        { property: "og:site_name", content: "1Rupee.in" },
+        { property: "og:site_name", content: "Ek Diya" },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
@@ -84,7 +84,7 @@ export const Route = createFileRoute("/")({
 });
 
 /** Public site address used in link previews (crawlers need absolute URLs). Change if the domain differs. */
-const SITE_URL = "https://1rupee.in";
+const SITE_URL = "https://ekdiya.in";
 
 type Step = "intro" | "locating" | "pick" | "note" | "found" | "paying" | "success";
 
@@ -92,7 +92,7 @@ const NOTE_MAX = 140;
 type SheetKey = null | "stories" | "about" | "faq" | "share" | "states";
 
 const FAQ: [string, string][] = [
-  ["What is 1Rupee.in?", "A live map of India where every ₹1 lights up one glowing dot near the person who paid it. It's a fun way to see the whole country join in, one tiny light at a time."],
+  ["What is Ek Diya?", "A live map of India where every ₹1 lights up one glowing dot near the person who paid it. It's a fun way to see the whole country join in, one tiny light at a time."],
   ["Is it really just ₹1?", "Yes. One time, no subscription, no auto-debit, no hidden charges."],
   [
     "Where does my ₹1 go?",
@@ -542,7 +542,7 @@ function Home() {
         order_id: start.razorpayOrderId,
         amount: start.amount,
         currency: "INR",
-        name: "1Rupee.in",
+        name: "Ek Diya",
         description: `Light up my dot in ${place.city}`,
         prefill: { name: start.name },
         theme: { color: "#ff6a3d" },
@@ -620,7 +620,7 @@ function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pixel]);
 
-  const fileName = pixel ? `1rupee-dot-${pixel.number}.png` : "1rupee-dot.png";
+  const fileName = pixel ? `ekdiya-dot-${pixel.number}.png` : "ekdiya-dot.png";
 
   const downloadCard = useCallback(() => {
     if (!card) return;
@@ -696,7 +696,7 @@ function Home() {
             <span className="gradient-hot font-display grid size-9 place-items-center rounded-2xl text-sm font-bold text-primary-foreground">
               ₹1
             </span>
-            <span className="font-display text-sm font-semibold tracking-tight">1Rupee.in</span>
+            <span className="font-display text-sm font-semibold tracking-tight">Ek Diya</span>
             {DEMO_MODE && (
               <span className="rounded-full border border-border px-2 py-0.5 text-[0.6rem] font-bold tracking-widest text-muted-foreground">
                 DEMO DATA
@@ -885,7 +885,7 @@ function Home() {
             <div className={`mt-3 border-t border-border pt-3 md:hidden ${dots.length ? "" : "invisible"}`}>
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-[0.62rem] font-bold tracking-[0.25em] text-muted-foreground">
-                  TOP STATES
+                  WHO'S LIGHTING UP?
                 </span>
                 <button
                   onClick={() => setSheet("states")}
@@ -959,10 +959,10 @@ function Home() {
                 {!board.open && (
                   <button
                     onClick={() => board.set(true)}
-                    aria-label="Show top states"
+                    aria-label="Show who's lighting up"
                     className="glass-card rounded-full px-3 py-2 text-xs font-semibold"
                   >
-                    🏆 Top states
+                    🏆 Who's lighting up?
                   </button>
                 )}
                 {!feedOpen && (
@@ -1224,9 +1224,9 @@ function Home() {
 
         {step === "success" && pixel && (
           <div className="text-center">
-            <p className="font-display text-2xl font-bold">YOU'RE IN! 🎉</p>
+            <p className="font-display text-2xl font-bold">You lit your Diya. 🪔</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              You just lit up one tiny part of India.
+              You're Dot #{formatIN(pixel.number)} from {pixel.city}.
             </p>
             <div className="mt-4">
               {card ? (
@@ -1311,7 +1311,7 @@ function Home() {
       </Sheet>
 
       {/* Phones: full state ranking */}
-      <Sheet open={sheet === "states"} onClose={() => setSheet(null)} label="Top states">
+      <Sheet open={sheet === "states"} onClose={() => setSheet(null)} label="Who's lighting up?">
         <StateLeaderboard
           rows={stateRows}
           onHide={() => setSheet(null)}
