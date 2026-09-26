@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IndiaMap, type MapHandle } from "@/components/IndiaMap";
 import { ActivityTicker } from "@/components/ActivityTicker";
@@ -8,6 +8,8 @@ import { Sheet } from "@/components/Sheet";
 import { StateLeaderboard, type StateRow as StateRowT } from "@/components/StateLeaderboard";
 import { GoogleSignInButton, type GoogleUser } from "@/components/GoogleSignInButton";
 import { UserMenu } from "@/components/UserMenu";
+import { HowItWorks } from "@/components/HowItWorks";
+import { WelcomePopup } from "@/components/WelcomePopup";
 import { getMe, signOut } from "@/lib/auth.functions";
 import { confirmDotPayment, getMyDot, startDotPayment, type PublicDot } from "@/lib/pay.functions";
 import { RAZORPAY_TEST_MODE } from "@/lib/google-config";
@@ -15,6 +17,7 @@ import { FEED_POLL_MS, FEED_URL, type Feed } from "@/lib/feed";
 import { REPORT_REASONS, reportDot } from "@/lib/admin.functions";
 import { renderPixelCard } from "@/lib/pixel-card";
 import { LegalLinks } from "@/components/LegalPage";
+import { SITE } from "@/lib/site-info";
 import { addDistricts, nearestCity, searchCities } from "@/lib/india-cities";
 import { loadIndiaBoundary } from "@/lib/india-boundary";
 import { ALL_STATES, offsetMeters, type Place } from "@/lib/india-geo";
@@ -52,9 +55,9 @@ function readExactSpot(n: number): LonLat | null {
 
 export const Route = createFileRoute("/")({
   head: () => {
-    const title = "Ek Diya — One Rupee. One Dot. One India.";
+    const title = "Ek Diya — buy your ₹1 dot on India's live map";
     const description =
-      "Light up your own glowing dot on India's map for just ₹1. Watch the country light up, state by state.";
+      "Buy the Ek Diya Dot for ₹1: your own numbered glowing dot on a live map of India, with your name, city and note, plus a downloadable Dot Card. One-time ₹1, delivered instantly. Not a donation or charity.";
     const image = `${SITE_URL}/og-image.png`;
     return {
       meta: [
@@ -92,15 +95,19 @@ const NOTE_MAX = 140;
 type SheetKey = null | "stories" | "about" | "faq" | "share" | "states";
 
 const FAQ: [string, string][] = [
-  ["What is Ek Diya?", "A live map of India where every ₹1 lights up one glowing dot near the person who paid it. It's a fun way to see the whole country join in, one tiny light at a time."],
-  ["Is it really just ₹1?", "Yes. One time, no subscription, no auto-debit, no hidden charges."],
+  ["What is Ek Diya?", "An online shop with exactly one thing for sale: the Ek Diya Dot. For ₹1 you get your own numbered glowing dot on this live map of India — and the more dots people buy, the brighter the country gets."],
   [
-    "Where does my ₹1 go?",
-    "Your ₹1 lights up your dot and keeps the map, servers and payments running.",
+    "What exactly do I get for my ₹1?",
+    "Four things, instantly: (1) one permanent numbered dot on the live map, (2) your first name, city and a short note shown when someone taps it, (3) a downloadable Dot Card image you can share, and (4) a personal link that flies straight to your dot.",
+  ],
+  ["Is it really just ₹1?", "Yes. ₹1 one time, inclusive of all taxes. No subscription, no auto-debit, no hidden charges. See the Pricing page."],
+  [
+    "Is it a donation or a fundraiser?",
+    "No. Ek Diya is not a charity, NGO, donation platform or fundraiser, and nothing is collected on behalf of any other person or cause. Your ₹1 is simply the price of the digital dot you're buying — like buying a sticker or a wallpaper. It isn't tax-deductible.",
   ],
   [
-    "Is it a donation?",
-    "No — your ₹1 is a payment for your dot on the map. It isn't a donation or charity, and it isn't tax-deductible.",
+    "Where does my ₹1 go?",
+    "It's the sale price of your dot. It covers the map, hosting, database and payment-gateway fees — nothing is passed on to anyone else.",
   ],
   ["When does my dot appear?", "Right after your payment is verified on our server. Clicking a button alone never creates a dot."],
   ["Can anyone see where I live?", "No. Everyone else sees your dot about 50–100 metres away from where you are, in a random direction. Only you, on your own phone or laptop, see it at your exact spot — that exact spot never leaves your device."],
@@ -367,6 +374,33 @@ function Home() {
     setStep("intro");
     setFlowOpen(true);
   }, []);
+
+  // ---- First visit: a friendly hello + the 30-sec "How it works" story -------------------
+  const [howOpen, setHowOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const markWelcomed = useCallback(() => {
+    try {
+      localStorage.setItem("1r_welcomed", "1");
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+  useEffect(() => {
+    let seen = false;
+    try {
+      seen = localStorage.getItem("1r_welcomed") === "1";
+    } catch {
+      /* storage unavailable — just show it */
+    }
+    // someone opening a shared dot link sees that dot first, not the hello
+    if (seen || new URLSearchParams(window.location.search).has("p")) return;
+    const t = window.setTimeout(() => setWelcomeOpen(true), 1200);
+    return () => window.clearTimeout(t);
+  }, []);
+  const closeWelcome = useCallback(() => {
+    setWelcomeOpen(false);
+    markWelcomed();
+  }, [markWelcomed]);
 
   // ---- Where is the visitor? ------------------------------------------------------------
   // Location is optional: we try the browser's location, and if it's denied, slow or far
@@ -778,7 +812,7 @@ function Home() {
             <span className="text-gradient-hot">ONE INDIA.</span>
           </h1>
           <p className="mt-3 text-sm text-muted-foreground sm:text-base">
-            Light up one tiny part of India.
+            Buy your own glowing dot on India's live map — <span className="text-foreground">₹1, one time</span>.
           </p>
           {/* The deal in one glance — or, once you've lit your dot, who you are on the map */}
           {pixel ? (
@@ -790,9 +824,9 @@ function Home() {
             <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.8rem] sm:text-sm">
               <span className="font-semibold text-primary">Pay ₹1</span>
               <span aria-hidden className="text-muted-foreground">→</span>
-              <span>get a glowing dot near your city</span>
+              <span>your dot appears instantly</span>
               <span aria-hidden className="text-muted-foreground">→</span>
-              <span>share it ✨</span>
+              <span>share your Dot Card ✨</span>
             </p>
           )}
 
@@ -833,14 +867,19 @@ function Home() {
               </>
             )}
           </div>
-          {pixel && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-muted-foreground">
             <button
-              onClick={toggleTour}
-              className="pointer-events-auto mt-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+              onClick={() => setHowOpen(true)}
+              className="pointer-events-auto transition-colors hover:text-foreground"
             >
-              {tourStep !== null ? "■ Stop tour" : "or explore India →"}
+              <span className="text-primary">▶</span> How it works · 30 sec
             </button>
-          )}
+            {pixel && (
+              <button onClick={toggleTour} className="pointer-events-auto transition-colors hover:text-foreground">
+                {tourStep !== null ? "■ Stop tour" : "or explore India →"}
+              </button>
+            )}
+          </div>
         </section>
 
         {/* MAP — the star. One map instance: its own box on mobile, a fixed
@@ -1018,6 +1057,61 @@ function Home() {
         </div>
       </div>
 
+      {/* Machine-readable proof that this page sells one product at one price
+          (search engines and payment-gateway reviewers both read this). */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Product",
+            name: SITE.productName,
+            description:
+              "A digital novelty item: one permanent numbered glowing dot on a live map of India, shown with your first name, city and a short note, plus a downloadable Dot Card image. Delivered instantly on screen.",
+            brand: { "@type": "Brand", name: SITE.name },
+            category: "Digital goods",
+            url: `${SITE_URL}/pricing`,
+            image: `${SITE_URL}/og-image.png`,
+            offers: {
+              "@type": "Offer",
+              price: "1.00",
+              priceCurrency: "INR",
+              availability: "https://schema.org/InStock",
+              url: SITE_URL,
+              seller: { "@type": "Organization", name: SITE.legalName, url: SITE_URL },
+            },
+          }),
+        }}
+      />
+
+      {/* Footer — plain, always-visible links to what we sell and every policy page.
+          Payment gateways and search engines look for exactly this, so it lives in the
+          page itself (not only inside the About/FAQ sheets). */}
+      <footer className="surface-night relative z-10 mt-10 border-t border-border px-4 pt-8 pb-28">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="font-display text-sm font-semibold">{SITE.name}</p>
+          <p className="mx-auto mt-2 max-w-md text-xs text-muted-foreground">
+            We sell one digital product: the {SITE.name} Dot — your own numbered glowing dot on this live map of
+            India, plus a downloadable Dot Card. <span className="text-foreground">₹1, one time, inclusive of all
+            taxes, delivered instantly.</span>
+          </p>
+          <p className="mx-auto mt-2 max-w-md text-xs text-muted-foreground">
+            Not a charity, NGO, donation platform or fundraiser. Nothing is collected for any other person or cause.
+          </p>
+          <LegalLinks className="mt-5 text-xs" />
+          <p className="mt-5 text-[0.7rem] text-muted-foreground">
+            {SITE.legalName} · {SITE.address}
+            <br />
+            <a className="text-primary" href={`mailto:${SITE.email}`}>
+              {SITE.email}
+            </a>
+          </p>
+          <p className="mt-4 text-[0.7rem] text-muted-foreground">
+            © {new Date().getFullYear()} {SITE.legalName}. All rights reserved.
+          </p>
+        </div>
+      </footer>
+
       {/* bottom nav */}
       {/* The full-width strip is click-through; only the pill itself takes clicks, so the
           map controls in the bottom corners stay usable. */}
@@ -1042,6 +1136,35 @@ function Home() {
       </nav>
 
       {/* ₹1 flow */}
+      <WelcomePopup
+        open={welcomeOpen && !flowOpen && !howOpen && !pixel}
+        onClose={closeWelcome}
+        onLightUp={() => {
+          closeWelcome();
+          startFlow();
+        }}
+        onHowItWorks={() => {
+          closeWelcome();
+          setHowOpen(true);
+        }}
+      />
+      <HowItWorks
+        open={howOpen}
+        onClose={() => {
+          setHowOpen(false);
+          markWelcomed();
+        }}
+        onLightUp={() => {
+          setHowOpen(false);
+          markWelcomed();
+          if (pixel) {
+            mapRef.current?.focusMine();
+          } else {
+            startFlow();
+          }
+        }}
+      />
+
       <Sheet open={flowOpen} onClose={() => setFlowOpen(false)} label="Light up your ₹1">
         {step !== "success" && (
           <FlowSteps
@@ -1496,14 +1619,15 @@ function Home() {
       <Sheet open={sheet === "about"} onClose={() => setSheet(null)} label="About">
         <h2 className="font-display text-xl font-bold">One rupee. One dot. One India.</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          A live map where every ₹1 lights up one glowing dot near someone's home town. The more people join, the
-          brighter India gets — state by state, city by city.
+          We sell one digital thing: the <span className="text-foreground">Ek Diya Dot</span>. ₹1 buys you a permanent
+          numbered dot on this live map of India — plus a Dot Card you can download and share. The more people buy one,
+          the brighter India gets, state by state.
         </p>
         <ol className="mt-4 space-y-2 text-sm">
           {[
-            ["1", "Pay ₹1", "One time. UPI or card. No subscription."],
+            ["1", "Pay ₹1", "One time, all taxes included. UPI or card. No subscription."],
             ["2", "We find your area", "Only a rough area near your city — never your exact location."],
-            ["3", "Your dot lights up", "With your first name and a note for strangers. Share your Dot Card!"],
+            ["3", "Your dot is delivered", "Instantly: your dot on the map, your note, and your Dot Card to share."],
           ].map(([n, t, d]) => (
             <li key={n} className="glass-card flex gap-3 rounded-2xl px-4 py-3">
               <span className="gradient-hot font-display grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold text-primary-foreground">
@@ -1517,9 +1641,17 @@ function Home() {
           ))}
         </ol>
         <p className="mt-3 text-xs text-muted-foreground">
-          A fun internet project — not an NGO, government scheme, crypto/NFT or investment. Your ₹1 lights up your dot
-          and keeps the map running.
+          A fun internet product — <span className="text-foreground">not a charity, NGO, donation platform,
+          fundraiser, government scheme, crypto/NFT or investment</span>. Nothing is collected for anyone else: your ₹1
+          is simply the price of your dot.
         </p>
+        <Link
+          to="/about"
+          className="glass-card mt-4 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition-colors hover:bg-secondary"
+        >
+          Read the full About page
+          <span aria-hidden className="text-primary">→</span>
+        </Link>
         <LegalLinks className="mt-4" />
       </Sheet>
 

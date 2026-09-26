@@ -3,9 +3,12 @@ import { Link } from "@tanstack/react-router";
 import { SITE } from "@/lib/site-info";
 
 export const LEGAL_LINKS = [
+  { to: "/about", label: "About us" },
+  { to: "/pricing", label: "Pricing" },
+  { to: "/shipping", label: "Delivery" },
+  { to: "/refund", label: "Refunds" },
   { to: "/terms", label: "Terms" },
   { to: "/privacy", label: "Privacy" },
-  { to: "/refund", label: "Refunds" },
   { to: "/contact", label: "Contact" },
 ] as const;
 

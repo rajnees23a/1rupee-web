@@ -16,5 +16,8 @@ export const SITE = {
   grievanceEmail: "grievance@ekdiya.in",
   /** Courts for disputes (Terms). */
   jurisdictionCity: "Greater Noida, Uttar Pradesh",
-  lastUpdated: "25 September 2026",
+  /** The single product we sell, and its price (shown on Pricing / Terms / footer). */
+  productName: "Ek Diya Dot",
+  price: "₹1",
+  lastUpdated: "26 September 2026",
 };

@@ -11,7 +11,7 @@ function Terms() {
   return (
     <LegalPage
       title="Terms of Use"
-      intro={`${SITE.name} is a fun, internet-wide art project: pay ₹1 and a glowing dot appears near your city on a live map of India. By using the site you agree to these terms.`}
+      intro={`${SITE.name} sells one digital product: for ₹1 you buy the ${SITE.productName} — a glowing dot that appears near your city on a live map of India. By using the site you agree to these terms.`}
     >
       <Section title="1. Who runs this">
         <p>
@@ -30,8 +30,11 @@ function Terms() {
           crypto-asset/NFT, or ownership of any land or map area, and it has no resale or monetary value.
         </p>
         <p>
-          Your ₹1 is a payment for your dot. It is not a donation or charity and is not eligible for tax deduction
-          (such as under Section 80G).
+          Your ₹1 is the <strong>sale price of that digital item</strong>, inclusive of all applicable taxes. It is
+          <strong> not a donation, contribution, charity or fundraising payment</strong>, we do not collect money on
+          behalf of any other person, cause, trust or organisation, and it is not eligible for any tax deduction (such
+          as under Section 80G). See our <a className="text-primary" href="/pricing">Pricing</a> and{" "}
+          <a className="text-primary" href="/shipping">Delivery</a> pages.
         </p>
       </Section>
 

@@ -308,3 +308,21 @@
   color: oklch(0.7 0.19 25);
   text-decoration: underline;
 }
+
+/* ---- How it works story ---------------------------------------------------------------- */
+@keyframes hiw-fill { from { width: 0; } to { width: 100%; } }
+.hiw-fill { width: 0; animation-name: hiw-fill; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes hiw-twinkle { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.hiw-twinkle { animation: hiw-twinkle 2.4s ease-in-out infinite; }
+@keyframes hiw-pop { 0% { transform: scale(0); opacity: 0; } 60% { transform: scale(1.5); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+.hiw-pop { transform-box: fill-box; transform-origin: center; animation: hiw-pop 0.9s 0.25s cubic-bezier(0.2, 0.9, 0.25, 1.2) both; }
+@keyframes hiw-ring { 0% { transform: scale(0.5); opacity: 0.9; } 100% { transform: scale(3.2); opacity: 0; } }
+.hiw-ring { transform-box: fill-box; transform-origin: center; animation: hiw-ring 1.8s 0.8s ease-out infinite; }
+@keyframes hiw-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.hiw-fade { animation: hiw-fade 0.6s 0.6s ease-out both; }
+@keyframes hiw-spin { to { transform: rotate(360deg); } }
+.hiw-spin { transform-box: fill-box; transform-origin: center; animation: hiw-spin 18s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .hiw-twinkle, .hiw-ring, .hiw-spin { animation: none; }
+  .hiw-pop, .hiw-fade { animation-duration: 0.01s; animation-delay: 0s; }
+}
