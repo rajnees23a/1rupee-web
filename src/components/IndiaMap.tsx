@@ -28,6 +28,8 @@ export type MapHandle = {
    * Returns a function that stops the tour.
    */
   tour: (states: string[], onStep: (i: number | null) => void) => () => void;
+  /** Call `cb` whenever the visitor drags/zooms the map themselves. Returns an unsubscribe. */
+  onUserMove: (cb: () => void) => () => void;
 };
 
 /** "Jammu & Kashmir" and "Jammu and Kashmir" → "jammuandkashmir" */
@@ -77,6 +79,8 @@ type Props = {
   onInteract?: (active: boolean) => void;
   /** Called when the visitor clears the highlighted state by clicking empty map. */
   onStateCleared?: () => void;
+  /** "Edit note" on your own dot's card. */
+  onEditNote?: () => void;
   /** "Report" link in a dot's popup (not shown on your own dot). */
   onReport?: (dot: { pixelId: number; name: string }) => void;
   /** "Message" in a dot's popup (not shown on your own dot). */
@@ -156,6 +160,7 @@ function toFeature(d: MapDot) {
       at: d.at,
       mine: !!d.mine,
       note: d.note ?? "",
+      photo: d.photo ?? "",
     },
   };
 }
@@ -174,7 +179,12 @@ function timeAgo(at: number) {
 
 type DotAction = (dot: { pixelId: number; name: string }) => void;
 
-function popupNode(props: Record<string, unknown>, onReport?: DotAction, onMessage?: DotAction) {
+function popupNode(
+  props: Record<string, unknown>,
+  onReport?: DotAction,
+  onMessage?: DotAction,
+  onEdit?: () => void,
+) {
   const p = props as {
     mine?: boolean;
     name?: string;
@@ -183,6 +193,7 @@ function popupNode(props: Record<string, unknown>, onReport?: DotAction, onMessa
     pixelId?: number;
     at?: number;
     note?: string;
+    photo?: string;
   };
   const root = document.createElement("div");
   root.className = "pixel-popup";
@@ -192,7 +203,23 @@ function popupNode(props: Record<string, unknown>, onReport?: DotAction, onMessa
     el.textContent = text;
     root.appendChild(el);
   };
-  row("pp-name", `${p.mine ? "🩷" : "🟠"} ${String(p.name)}${p.mine ? " (you)" : ""}`);
+  const label = `${String(p.name)}${p.mine ? " (you)" : ""}`;
+  const mark = p.mine ? "🩷" : "🟠";
+  if (p.photo) {
+    // their chosen profile photo stands in for the little heart / dot
+    const nameEl = document.createElement("p");
+    nameEl.className = "pp-name";
+    const img = document.createElement("img");
+    img.className = "pp-avatar";
+    img.alt = "";
+    img.referrerPolicy = "no-referrer";
+    img.src = String(p.photo);
+    img.addEventListener("error", () => img.replaceWith(document.createTextNode(`${mark} `)));
+    nameEl.append(img, document.createTextNode(label));
+    root.appendChild(nameEl);
+  } else {
+    row("pp-name", `${mark} ${label}`);
+  }
   row("pp-place", `📍 ${String(p.city)}, ${String(p.state)}`);
   if (p.note) row("pp-note", `“${String(p.note)}”`);
   row("pp-pixel", `Dot #${formatIN(Number(p.pixelId))}`);
@@ -213,6 +240,20 @@ function popupNode(props: Record<string, unknown>, onReport?: DotAction, onMessa
     };
     if (onMessage) act("pp-message", "💬 Message", onMessage);
     if (onReport) act("pp-report", "⚑ Report", onReport);
+    root.appendChild(actions);
+  }
+  if (p.mine && onEdit) {
+    const actions = document.createElement("div");
+    actions.className = "pp-actions";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pp-edit";
+    btn.textContent = p.note ? "✏️ Edit note" : "✏️ Add a note";
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      onEdit();
+    });
+    actions.appendChild(btn);
     root.appendChild(actions);
   }
   return root;
@@ -244,7 +285,7 @@ function viewportBounds(
 }
 
 export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
-  { dots, className, onInteract, onStateCleared, onReport, onMessage },
+  { dots, className, onInteract, onStateCleared, onReport, onMessage, onEditNote },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -264,6 +305,8 @@ export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
   reportRef.current = onReport;
   const messageRef = useRef(onMessage);
   messageRef.current = onMessage;
+  const editRef = useRef(onEditNote);
+  editRef.current = onEditNote;
   dotsRef.current = dots;
 
   const openPopup = (lon: number, lat: number, props: Record<string, unknown>) => {
@@ -286,6 +329,12 @@ export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
             ? (d) => {
                 popupRef.current?.remove();
                 messageRef.current?.(d);
+              }
+            : undefined,
+          editRef.current
+            ? () => {
+                popupRef.current?.remove();
+                editRef.current?.();
               }
             : undefined,
         ),
@@ -318,6 +367,15 @@ export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
   };
 
   useImperativeHandle(ref, () => ({
+    onUserMove: (cb) => {
+      const map = mapRef.current;
+      if (!map) return () => undefined;
+      const on = (e: unknown) => {
+        if ((e as { originalEvent?: unknown }).originalEvent) cb();
+      };
+      map.on("movestart", on);
+      return () => map.off("movestart", on);
+    },
     flyTo: (lon, lat, zoom) => {
       popupRef.current?.remove();
       mapRef.current?.flyTo({ center: [lon, lat], zoom, duration: 2200, essential: true });
@@ -809,7 +867,8 @@ export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
           minzoom: STATE_VIEW_MAX_ZOOM,
           type: "circle",
           source: "contributors",
-          filter: ["!", ["has", "point_count"]],
+          // your own dot is drawn by the pink "mine" layers instead
+          filter: ["all", ["!", ["has", "point_count"]], ["!=", ["get", "mine"], true]],
           paint: {
             "circle-color": "rgba(255,158,70,0.35)",
             "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 5, 12, 12],
@@ -821,7 +880,8 @@ export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
           minzoom: STATE_VIEW_MAX_ZOOM,
           type: "circle",
           source: "contributors",
-          filter: ["!", ["has", "point_count"]],
+          // your own dot is drawn by the pink "mine" layers instead
+          filter: ["all", ["!", ["has", "point_count"]], ["!=", ["get", "mine"], true]],
           paint: {
             "circle-color": "rgb(255,168,90)",
             "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 2, 12, 4.5],
@@ -971,40 +1031,49 @@ export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
           return [anchor.f, ...others.map((d) => d.f)];
         };
         map.on("click", (e) => {
-          // Zoomed out, India is shown state-by-state: nothing is an individual dot yet,
-          // not even your own marker, so a click means "take me closer".
+          // Same order as the hover card, so what you're told is what a click does:
+          //   1. zoomed out     → a state bubble → zoom into the state
+          //   2. a cluster      → several people share one glow → zoom until they split
+          //   3. a pile of dots → still one blob on screen → zoom until they split
+          //   4. one dot        → that person's card
+          // (Your own pink marker sits on top of everything, which is why the cluster
+          // check must come before the dot check — otherwise clicking a huddle you're
+          // part of would open your card instead of zooming.)
           const stateView = map.getZoom() < STATE_VIEW_MAX_ZOOM;
-          const near = stateView ? [] : dotsAt(e.point);
-          const hit = near[0];
-          if (hit && hit.geometry.type === "Point") {
-            const [lon, lat] = hit.geometry.coordinates as [number, number];
-            if (near.length > 1 && canZoomMore()) {
-              // Still one blob: step in and ask again. Repeats until they come apart.
-              map.easeTo({
-                center: [lon, lat],
-                zoom: Math.min(map.getZoom() + 2, map.getMaxZoom()),
-                duration: 700,
-              });
+          if (stateView) {
+            const st = map.queryRenderedFeatures(e.point, { layers: ["state-glow", "state-core"] })[0];
+            if (st && st.geometry.type === "Point") {
+              const center = st.geometry.coordinates as [number, number];
+              map.easeTo({ center, zoom: STATE_VIEW_MAX_ZOOM + 0.8, duration: 1000 });
               return;
             }
-            openPopup(lon, lat, hit.properties);
-            return;
-          }
-          const st = map.queryRenderedFeatures(e.point, { layers: ["state-glow"] })[0];
-          if (st && st.geometry.type === "Point") {
-            const center = st.geometry.coordinates as [number, number];
-            map.easeTo({ center, zoom: STATE_VIEW_MAX_ZOOM + 0.8, duration: 1000 });
-            return;
-          }
-          const cl = map.queryRenderedFeatures(e.point, { layers: ["cluster-glow"] })[0];
-          if (cl && cl.geometry.type === "Point") {
-            const src = map.getSource("contributors") as GeoJSONSource;
-            const center = cl.geometry.coordinates as [number, number];
-            src
-              .getClusterExpansionZoom(cl.properties["cluster_id"] as number)
-              .then((z) => map.easeTo({ center, zoom: z + 0.3, duration: 900 }))
-              .catch(() => undefined);
-            return;
+          } else {
+            const cl = map.queryRenderedFeatures(e.point, { layers: ["cluster-glow", "cluster-core"] })[0];
+            if (cl && cl.geometry.type === "Point") {
+              const src = map.getSource("contributors") as GeoJSONSource;
+              const center = cl.geometry.coordinates as [number, number];
+              src
+                .getClusterExpansionZoom(cl.properties["cluster_id"] as number)
+                .then((z) => map.easeTo({ center, zoom: Math.min(z + 0.3, map.getMaxZoom()), duration: 900 }))
+                .catch(() => undefined);
+              return;
+            }
+            const near = dotsAt(e.point);
+            const hit = near[0];
+            if (hit && hit.geometry.type === "Point") {
+              const [lon, lat] = hit.geometry.coordinates as [number, number];
+              if (near.length > 1 && canZoomMore()) {
+                // Still one blob: step in and ask again. Repeats until they come apart.
+                map.easeTo({
+                  center: [lon, lat],
+                  zoom: Math.min(map.getZoom() + 2, map.getMaxZoom()),
+                  duration: 700,
+                });
+                return;
+              }
+              openPopup(lon, lat, hit.properties);
+              return;
+            }
           }
           // Clicked empty map: close any popup and clear the Top States highlight.
           popupRef.current?.remove();
@@ -1059,7 +1128,7 @@ export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
           const cancelHide = () => window.clearTimeout(hideTimer);
           const softHide = () => {
             cancelHide();
-            hideTimer = window.setTimeout(hideHover, 220);
+            hideTimer = window.setTimeout(hideHover, 350);
           };
           let wired = false;
           const wirePopup = () => {
@@ -1073,6 +1142,9 @@ export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
 
           map.on("mousemove", (e) => {
             cancelHide();
+            // Browsers send a mousemove when the map slides under a still cursor; showing a
+            // card then leaves it stuck to the map after the zoom. Only hover a still map.
+            if (map.isMoving()) return hideHover();
             const stateView = map.getZoom() < STATE_VIEW_MAX_ZOOM;
 
             // 1. zoomed out — every light belongs to a state, so never a person
@@ -1087,7 +1159,22 @@ export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
             const pile = near.length > 1 && canZoomMore();
 
             const f = crowd ?? near[0];
-            if (!f || f.geometry.type !== "Point") return softHide();
+            if (!f || f.geometry.type !== "Point") {
+              // On the way from the dot up to its card (to press Message / Report) the
+              // pointer crosses a bit of empty map — keep the card while it's heading there.
+              const card = hoverKey ? hoverPopup.getElement()?.getBoundingClientRect() : undefined;
+              const pe = e.originalEvent;
+              if (
+                card &&
+                pe.clientX > card.left - 28 &&
+                pe.clientX < card.right + 28 &&
+                pe.clientY > card.top - 28 &&
+                pe.clientY < card.bottom + 28
+              ) {
+                return;
+              }
+              return softHide();
+            }
 
             const key = crowd
               ? stateView
@@ -1131,6 +1218,12 @@ export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
                   ? (d) => {
                       hideHover();
                       messageRef.current?.(d);
+                    }
+                  : undefined,
+                editRef.current
+                  ? () => {
+                      hideHover();
+                      editRef.current?.();
                     }
                   : undefined,
               );
@@ -1198,7 +1291,9 @@ export const IndiaMap = forwardRef<MapHandle, Props>(function IndiaMap(
     if (!map || !readyRef.current) return;
     const list = dotsRef.current;
     (map.getSource("contributors") as GeoJSONSource).setData(
-      fc(list.filter((d) => !d.mine).map(toFeature)),
+      // (your dot is included so a cluster's number counts you; the "mine" layers still
+      // draw your pink marker on top)
+      fc(list.map(toFeature)),
     );
     (map.getSource("mine") as GeoJSONSource).setData(fc(list.filter((d) => d.mine).map(toFeature)));
 

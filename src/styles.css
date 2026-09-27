@@ -344,3 +344,33 @@
   .hiw-twinkle, .hiw-ring, .hiw-spin { animation: none; }
   .hiw-pop, .hiw-fade { animation-duration: 0.01s; animation-delay: 0s; }
 }
+
+/* Owner's photo on a dot card, in place of the little heart / dot. */
+.pixel-popup .pp-avatar {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  margin-right: 7px;
+  vertical-align: -6px;
+  border-radius: 9999px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1.5px rgba(255, 170, 100, 0.85);
+}
+.pixel-popup .pp-edit {
+  border-radius: 9999px;
+  padding: 5px 11px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: rgb(255, 205, 150);
+  background: rgba(255, 150, 60, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 150, 60, 0.4);
+}
+.pixel-popup .pp-edit:hover { background: rgba(255, 150, 60, 0.24); }
+
+@keyframes tour-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* A note typed as one endless word must wrap, never push the card sideways. */
+.pixel-popup { overflow-wrap: anywhere; }

@@ -66,7 +66,14 @@ export type ChatFail =
   | "not_configured"
   | "server";
 
-export type ChatPerson = { name: string; dotId: number | null; city: string };
+export type ChatPerson = {
+  name: string;
+  dotId: number | null;
+  city: string;
+  state: string;
+  note: string | null;
+  photo: string | null;
+};
 export type ChatMessage = { id: number; mine: boolean; body: string; at: number };
 export type ConversationRow = {
   id: string;
@@ -76,7 +83,7 @@ export type ConversationRow = {
   unread: number;
 };
 /** How the browser points at a thread: an existing conversation, or the dot you tapped. */
-export type ChatAddress = { conversationId?: string; dotId?: number };
+export type ChatAddress = { conversationId?: string | undefined; dotId?: number | undefined };
 
 const fail = (reason: ChatFail) => ({ ok: false as const, reason });
 
@@ -152,11 +159,11 @@ async function resolve(uid: string, addr: ChatAddress): Promise<Resolved | { ok:
   const owner = await dotOwner(addr.dotId as number);
   if (!owner) return fail("gone");
   if (owner.userId === uid) return fail("self");
-  const convo = await findConversation(uid, owner.userId);
+  const [convo, person] = await Promise.all([findConversation(uid, owner.userId), publicUser(owner.userId)]);
   return {
     conversationId: convo?.id ?? null,
     peerId: owner.userId,
-    person: { name: owner.name, dotId: owner.dotId, city: owner.city },
+    person: person ?? { name: owner.name, dotId: owner.dotId, city: owner.city, state: owner.state, note: null, photo: null },
   };
 }
 

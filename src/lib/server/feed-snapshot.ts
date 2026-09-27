@@ -4,7 +4,7 @@
  * first name, city, state, approximate point, time, note — never email or user id.
  */
 import { FEED_MAX_DOTS, type Feed, type FeedDot } from "@/lib/feed";
-import { allStateCounts, latestPublicDots } from "./supabase-admin";
+import { allStateCounts, latestPublicDots, photoOf } from "./supabase-admin";
 
 const TTL_MS = 10_000;
 
@@ -24,7 +24,12 @@ async function build(): Promise<string> {
     total += Number(c.dots);
   }
   const dots: FeedDot[] = rows.map((r) => {
-    const noteOk = r.note && (r.note_status === "approved" || (SHOW_PENDING_NOTES && r.note_status === "pending"));
+    const noteOk =
+      r.note &&
+      !r.u?.hide_note &&
+      (r.note_status === "approved" || (SHOW_PENDING_NOTES && r.note_status === "pending"));
+    // the owner decides whether their photo appears on their public dot card
+    const photo = r.u && !r.u.hide_photo ? photoOf(r.u) : null;
     return [
       r.id,
       Number(r.lon),
@@ -34,6 +39,7 @@ async function build(): Promise<string> {
       r.state,
       Math.floor(Date.parse(r.created_at) / 1000),
       noteOk ? r.note : null,
+      photo,
     ];
   });
   const feed: Feed = { v: 1, t: Date.now(), total: Math.max(total, dots.length), states, dots };

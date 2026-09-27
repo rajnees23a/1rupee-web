@@ -10,6 +10,8 @@ import { GoogleSignInButton, type GoogleUser } from "@/components/GoogleSignInBu
 import { UserMenu } from "@/components/UserMenu";
 import { HowItWorks } from "@/components/HowItWorks";
 import { WelcomePopup } from "@/components/WelcomePopup";
+import { TourCard, loadNews } from "@/components/TourCard";
+import { editMyNote, type MySettings } from "@/lib/profile.functions";
 import { getMe, signOut } from "@/lib/auth.functions";
 import { claimFreeDot, getMyDot, type PublicDot } from "@/lib/pay.functions";
 import { startConversation, unreadTotal } from "@/lib/chat.functions";
@@ -105,7 +107,7 @@ const FAQ: [string, string][] = [
   ["Why do I have to sign in?", "Only to keep it to one dot per person, and so you can find your dot again from any device. We never see your password and never post anything anywhere."],
   ["When does my dot appear?", "Straight away, the moment you finish. No waiting, no approval queue."],
   ["Can anyone see where I live?", "No. Everyone else sees your dot about 50–100 metres away from where you are, in a random direction. Only you, on your own phone or laptop, see it at your exact spot — and that exact spot never leaves your device."],
-  ["What do other people see?", "Your first name, city and state, your dot number and your note. Never your email, surname or phone number."],
+  ["What do other people see?", "Your first name, city and state, your dot number, your note and your profile photo — you can hide the photo or the note any time in Settings. Never your email, surname or phone number."],
   ["Can I change or remove my note?", "Yes — email us from the Contact page and we'll edit or remove it. We also remove notes that are abusive or share private details."],
   ["Can I remove my dot completely?", "Yes. Email us from the Contact page and we'll take it off the map."],
 ];
@@ -137,6 +139,9 @@ function Home() {
   // "Message" on someone's dot: either a gate popup, or off to /messages.
   const [msgGate, setMsgGate] = useState<null | { state: "login" | "no_dot" | "busy" | "error"; name: string; text?: string }>(null);
   const [unread, setUnread] = useState(0);
+  // Editing the note on my own dot (from its card on the map)
+  const [noteEdit, setNoteEdit] = useState<null | "open" | "saving" | "error">(null);
+  const [noteDraft, setNoteDraft] = useState("");
   const [reportReason, setReportReason] = useState<string | null>(null);
   const [reportDetails, setReportDetails] = useState("");
   const [reportState, setReportState] = useState<"idle" | "sending" | "sent" | "error">("idle");
@@ -219,6 +224,9 @@ function Home() {
   // ---- LIVE feed: real verified dots, refreshed every 15 s -------------------------------
   const [stateCounts, setStateCounts] = useState<Record<string, number> | null>(null);
   const myNumberRef = useRef<number | null>(null);
+  // undefined = trust the public feed; otherwise what I just changed it to
+  const myPhotoRef = useRef<string | null | undefined>(undefined);
+  const myNoteRef = useRef<string | null | undefined>(undefined);
   const myExactRef = useRef<{ lon: number; lat: number } | null>(null); // my exact spot (this browser only)
   const newestSeenRef = useRef(0);
   const feedLoadedRef = useRef(false);
@@ -229,7 +237,11 @@ function Home() {
     const seen = newestSeenRef.current;
     const mine = myNumberRef.current;
     const exact = myExactRef.current;
-    const live: MapDot[] = f.dots.map(([n, lon, lat, name, city, state, at, fnote]) => ({
+    const live: MapDot[] = f.dots.map(([n, lon, lat, name, city, state, at, fnote, fphoto]) => {
+      // my own changes (photo hidden, note edited) show at once, before the snapshot catches up
+      const photo = n === mine && myPhotoRef.current !== undefined ? myPhotoRef.current : fphoto;
+      const noteNow = n === mine && myNoteRef.current !== undefined ? myNoteRef.current : fnote;
+      return {
       id: n,
       lon: n === mine && exact ? exact.lon : lon,
       lat: n === mine && exact ? exact.lat : lat,
@@ -240,8 +252,10 @@ function Home() {
       state,
       pixelId: n,
       at: at * 1000,
-      ...(fnote ? { note: fnote } : {}),
-    }));
+      ...(noteNow ? { note: noteNow } : {}),
+      ...(photo ? { photo } : {}),
+      };
+    });
     setDots((prev) => {
       // my own dot may be newer than the snapshot — keep it until the feed catches up
       const myPrev = prev.find((d) => d.mine);
@@ -250,7 +264,10 @@ function Home() {
     });
     feedLoadedRef.current = true;
     newestSeenRef.current = Math.max(seen, f.dots[0]?.[0] ?? 0);
-    setPixels(Math.max(f.total, mine ?? 0));
+    // Dot numbers can have gaps now (an admin can delete a dot), so "Dot #8" no longer
+    // means 8 dots exist. Count what the snapshot says, plus my own brand-new dot if the
+    // snapshot hasn't caught up with it yet.
+    setPixels(f.total + (mine && !f.dots.some((d) => d[0] === mine) ? 1 : 0));
     setStateCounts(f.states);
     setEvents(
       f.dots.slice(0, 20).map(([n, lon, lat, name, city, state, at]) => ({
@@ -312,27 +329,69 @@ function Home() {
       .map(([state, count]) => ({ state, count }))
       .sort((a, b) => b.count - a.count || a.state.localeCompare(b.state));
   }, [dots, stateCounts]);
+  // "Explore India": every state and UT in turn (most dots first). The map flies to each
+  // one with its border glowing; a card shows a fact, its dots and the latest headline.
+  // Prev / Next jump around; either way it carries on by itself after TOUR_MS (5s).
+  // Dragging or zooming the map yourself ends the tour (same as before).
+  const TOUR_MS = 5_000;
+  const [tourPaused, setTourPaused] = useState(false);
   const toggleTour = useCallback(() => {
     if (stopTourRef.current) {
       resetMap();
       return;
     }
-    const stops = stateRows.filter((r) => r.count > 0).slice(0, 4);
-    if (!stops.length) return resetMap();
-    tourStopsRef.current = stops;
-    document.querySelector(".india-map")?.scrollIntoView({ behavior: "smooth", block: "center" });
-    stopTourRef.current =
-      mapRef.current?.tour(
-        stops.map((r) => r.state),
-        (i) => {
-          setTourStep(i);
-          // keep the list in sync with the map; if the visitor interrupts (i === null),
-          // the state they were looking at stays selected on both
-          if (i !== null) setSelectedState(i >= 0 ? (tourStopsRef.current[i]?.state ?? null) : null);
-          if (i === null) stopTourRef.current = null;
-        },
-      ) ?? null;
+    tourStopsRef.current = stateRows;
+    // phones: map at the top of the screen so the card under it is in view too
+    document
+      .querySelector(".india-map")
+      ?.scrollIntoView({ behavior: "smooth", block: window.innerWidth < 768 ? "start" : "center" });
+    const unlisten = mapRef.current?.onUserMove(() => stopTourRef.current?.()) ?? (() => undefined);
+    stopTourRef.current = () => {
+      unlisten();
+      stopTourRef.current = null;
+      setTourStep(null);
+      setTourPaused(false);
+    };
+    setTourStep(0);
   }, [stateRows, resetMap]);
+
+  // fly to the current state (and warm up the next card's headline)
+  useEffect(() => {
+    if (tourStep === null) return;
+    const stop = tourStopsRef.current[tourStep];
+    if (!stop) return;
+    setSelectedState(stop.state);
+    mapRef.current?.focusState(stop.state);
+    const next = tourStopsRef.current[tourStep + 1];
+    if (next) void loadNews(next.state);
+  }, [tourStep]);
+
+  // move on by itself — restarts whenever the step changes (so Prev/Next reset the clock)
+  useEffect(() => {
+    if (tourStep === null || tourPaused) return;
+    const t = window.setTimeout(() => {
+      if (tourStep + 1 < tourStopsRef.current.length) setTourStep(tourStep + 1);
+      else resetMap(); // the end: back to all of India
+    }, TOUR_MS);
+    return () => window.clearTimeout(t);
+  }, [tourStep, tourPaused, resetMap]);
+
+  const tourStop = tourStep !== null ? tourStopsRef.current[tourStep] : undefined;
+  const tourCard =
+    tourStep !== null && tourStop ? (
+      <TourCard
+        key={tourStep}
+        state={tourStop.state}
+        count={tourStop.count}
+        index={tourStep}
+        total={tourStopsRef.current.length}
+        durationMs={TOUR_MS}
+        paused={tourPaused}
+        onPrev={() => setTourStep((i) => (i === null ? i : Math.max(0, i - 1)))}
+        onNext={() => (tourStep + 1 < tourStopsRef.current.length ? setTourStep(tourStep + 1) : resetMap())}
+        onStop={resetMap}
+      />
+    ) : null;
 
   // Once we know the visitor's state, show where it ranks.
   const myRank = place ? stateRows.findIndex((r) => r.state === place.state) + 1 : 0;
@@ -491,7 +550,11 @@ function Home() {
       pixelId: d.number,
       at: d.at,
     };
-    setDots((all) => [...all.filter((x) => !x.mine && x.pixelId !== d.number), mine]);
+    setDots((all) => {
+      const fromFeed = all.find((x) => x.pixelId === d.number);
+      const photo = myPhotoRef.current !== undefined ? myPhotoRef.current : fromFeed?.photo;
+      return [...all.filter((x) => !x.mine && x.pixelId !== d.number), photo ? { ...mine, photo } : mine];
+    });
     setPixel({
       number: d.number,
       city: d.city,
@@ -654,7 +717,7 @@ function Home() {
 
       if (exactSpot) saveExactSpot(done.dot.number, exactSpot);
       showMyDot(done.dot, true);
-      setPixels((p) => Math.max(p + 1, done.dot.number));
+      setPixels((p) => p + 1);
       try {
         sessionStorage.removeItem("1r_ref");
       } catch {
@@ -812,6 +875,30 @@ function Home() {
             onSignedIn={signedInFromHeader}
             onViewDot={viewMyDot}
             onSignOut={() => void doSignOut()}
+            onProfileChanged={(st: MySettings) => {
+              setUser((u) => {
+                if (!u) return u;
+                const next = { ...u };
+                if (st.photo) next.picture = st.photo;
+                else delete next.picture;
+                return next;
+              });
+              // what my dot card should show now
+              myPhotoRef.current = st.hidePhoto ? null : st.photo;
+              if (st.hideNote) myNoteRef.current = null;
+              else if (myNoteRef.current === null) myNoteRef.current = undefined; // back to the feed's note
+              setDots((all) =>
+                all.map((d) => {
+                  if (!d.mine) return d;
+                  const next = { ...d };
+                  if (myPhotoRef.current) next.photo = myPhotoRef.current;
+                  else delete next.photo;
+                  if (st.hideNote) delete next.note;
+                  else if (!next.note && pixel?.note) next.note = pixel.note;
+                  return next;
+                }),
+              );
+            }}
           />
           </div>
         </header>
@@ -922,32 +1009,15 @@ function Home() {
               setReportState("idle");
             }}
             onMessage={(d) => void messageDot(d)}
+            onEditNote={() => {
+              setNoteDraft(myNoteRef.current !== undefined ? (myNoteRef.current ?? "") : (pixel?.note ?? ""));
+              setNoteEdit("open");
+            }}
           />
-          {tourStep !== null && (
-            <div className="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center px-4 md:top-24 md:pl-[40%] md:pr-[330px]">
-              <div
-                key={tourStep}
-                className="glass-card animate-rise-in font-display flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold"
-              >
-                {tourStep >= 0 && tourStopsRef.current[tourStep] ? (
-                  <>
-                    <span className="text-lg leading-none">{["🥇", "🥈", "🥉", "🏅"][tourStep] ?? "🏅"}</span>
-                    <span>{tourStopsRef.current[tourStep]!.state}</span>
-                    <span className="text-primary">
-                      · {formatIN(tourStopsRef.current[tourStep]!.count)} dots
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-lg leading-none">✨</span>
-                    <span>All of India</span>
-                    <span className="text-primary">· {formatIN(pixels)} dots and counting</span>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
         </div>
+
+        {/* Phones: the Explore India card sits under the map instead of covering it. */}
+        {tourCard && <div className="relative z-10 flex justify-center px-3 pt-3 md:hidden">{tourCard}</div>}
 
         {/* Desktop: soft dark fade behind the hero text so map labels never clash with it. */}
         <div
@@ -1027,9 +1097,22 @@ function Home() {
           </div>
         </section>
 
-        {/* Desktop/laptop right rail: top states + live activity, each can be hidden. */}
-        <div className="pointer-events-none fixed top-20 right-4 bottom-32 z-20 hidden w-[280px] flex-col justify-center md:flex lg:right-6">
+        {/* Desktop/laptop right rail: top states + live activity, each can be hidden.
+            During Explore India the tour card takes this spot — the map camera already keeps
+            the right 330px clear for this rail, so the card never covers the state. */}
+        <div
+          className={`pointer-events-none fixed top-20 right-4 bottom-32 z-20 hidden flex-col justify-center md:flex lg:right-6 ${
+            tourCard ? "w-[300px]" : "w-[280px]"
+          }`}
+        >
           <div className="pointer-events-auto max-h-full space-y-3 overflow-y-auto overscroll-contain [scrollbar-width:none]">
+            {tourCard ? (
+              // hovering the card holds the auto-advance while you read
+              <div onMouseEnter={() => setTourPaused(true)} onMouseLeave={() => setTourPaused(false)}>
+                {tourCard}
+              </div>
+            ) : (
+              <>
             {board.open && dots.length > 0 && (
               <StateLeaderboard
                 rows={stateRows}
@@ -1084,6 +1167,8 @@ function Home() {
                   </button>
                 )}
               </div>
+            )}
+              </>
             )}
           </div>
         </div>
@@ -1156,6 +1241,56 @@ function Home() {
       </nav>
 
       {/* "Message" gate — shown when someone taps Message on a dot but isn't ready yet */}
+      {noteEdit && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-label="Edit your note">
+          <button aria-label="Close" onClick={() => setNoteEdit(null)} className="absolute inset-0 bg-background/70 backdrop-blur-sm" />
+          <div className="animate-sheet-up glass-card relative w-full max-w-sm rounded-t-4xl px-6 pt-5 pb-7 sm:rounded-4xl">
+            <h2 className="font-display text-xl font-bold">Your note</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Shown when someone taps your dot. Keep it kind.</p>
+            <textarea
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value.slice(0, NOTE_MAX))}
+              rows={3}
+              autoFocus
+              placeholder="Say something to India…"
+              className="glass-card mt-4 w-full resize-none rounded-2xl px-4 py-3 text-sm outline-none focus:ring-1 focus:ring-primary"
+            />
+            <p className="mt-1 text-right text-[0.7rem] text-muted-foreground">
+              {noteDraft.length}/{NOTE_MAX}
+            </p>
+            {noteEdit === "error" && (
+              <p className="mt-2 rounded-2xl bg-destructive/10 px-3 py-2 text-xs text-destructive">Couldn&apos;t save — please try again.</p>
+            )}
+            <div className="mt-3 flex gap-2">
+              <button onClick={() => setNoteEdit(null)} className="glass-card flex-1 rounded-full py-3 text-sm font-semibold">
+                Cancel
+              </button>
+              <button
+                disabled={noteEdit === "saving"}
+                onClick={async () => {
+                  setNoteEdit("saving");
+                  const r = await editMyNote({ data: { note: noteDraft } }).catch(() => null);
+                  if (!r?.ok) return setNoteEdit("error");
+                  myNoteRef.current = r.note;
+                  const withNote = <T extends { note?: string }>(x: T): T => {
+                    const y = { ...x };
+                    if (r.note) y.note = r.note;
+                    else delete y.note;
+                    return y;
+                  };
+                  setDots((all) => all.map((d) => (d.mine ? withNote(d) : d)));
+                  setPixel((p) => (p ? withNote(p) : p));
+                  setNoteEdit(null);
+                }}
+                className="gradient-hot font-display flex-1 rounded-full py-3 text-sm font-bold text-primary-foreground disabled:opacity-60"
+              >
+                {noteEdit === "saving" ? "SAVING…" : "SAVE"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {msgGate && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-label="Message">
           <button aria-label="Close" onClick={() => setMsgGate(null)} className="absolute inset-0 bg-background/70 backdrop-blur-sm" />
@@ -1186,7 +1321,7 @@ function Home() {
             ) : msgGate.state === "no_dot" ? (
               <>
                 <p className="text-4xl">🪔</p>
-                <h2 className="font-display mt-2 text-xl font-bold">Oye, pehle apni light to jala!</h2>
+                <h2 className="font-display mt-2 text-xl font-bold">Whoa there, mystery person in the dark! 🔦</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
                   You&apos;re standing in the dark trying to talk to someone holding a lamp. Slightly awkward.
                 </p>
@@ -1404,7 +1539,7 @@ function Home() {
               )}
             </div>
             <p className="mt-3 text-[0.68rem] text-muted-foreground">
-              Only your first name and your note appear on the map — never your email.
+              Only your first name, photo and note appear on the map — never your email.
             </p>
           </div>
         )}
@@ -1574,8 +1709,8 @@ function Home() {
         />
       </Sheet>
 
-      {/* Arrived from someone's link */}
-      {invite && (
+      {/* Arrived from someone's link — the "your turn" nudge is only for people without a dot */}
+      {invite && !pixel && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[5.25rem] z-40 flex justify-center px-4 md:top-20 md:bottom-auto">
           <div className="pointer-events-auto glass-card animate-rise-in flex max-w-md items-center gap-3 rounded-full py-2 pr-2 pl-4 text-xs">
             <span className="min-w-0">

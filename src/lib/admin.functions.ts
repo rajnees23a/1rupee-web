@@ -9,6 +9,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { readSession, SESSION_COOKIE } from "@/lib/server/session";
 import { ConfigError, countRows, rest } from "@/lib/server/supabase-admin";
+import { mailConfigured, sendMail } from "@/lib/server/mail";
+import { SITE } from "@/lib/site-info";
 
 // ── helpers ────────────────────────────────────────────────────────────────────────────
 
@@ -62,7 +64,7 @@ export const adminOverview = createServerFn({ method: "GET" }).handler(
         await Promise.all([
         countRows("dots"),
         countRows("dots?is_hidden=eq.true"),
-        countRows("users"),
+        countRows("users?is_admin=eq.false"),
         countRows("dots?note_status=eq.pending&note=not.is.null&is_hidden=eq.false"),
         countRows("reports?status=eq.open&message_id=is.null"),
         countRows("reports?status=eq.open&message_id=not.is.null"),
@@ -383,5 +385,195 @@ export const reportDot = createServerFn({ method: "POST" })
     } catch (err) {
       console.error("[report]", err);
       return { ok: false };
+    }
+  });
+
+// ── people & dots: list and delete ─────────────────────────────────────────────────────
+//
+// Two separate powers, on purpose:
+//   * delete a DOT  → the dot disappears; the account stays and can light a new one
+//   * delete a USER → the account and everything it made (dot, chats, reports) goes
+// Admin accounts are never listed here and the database refuses to delete them.
+// Every delete is written to admin_actions with the reason, and the person is emailed
+// the same reason when email is set up.
+
+export type AdminUserRow = {
+  id: string;
+  display_name: string;
+  full_name: string;
+  email: string;
+  avatar_url: string | null;
+  custom_avatar_url: string | null;
+  is_banned: boolean;
+  created_at: string;
+  dots: { id: number; city: string; state: string }[];
+};
+
+export type AdminDotRow = {
+  id: number;
+  display_name: string;
+  city: string;
+  state: string;
+  note: string | null;
+  is_hidden: boolean;
+  created_at: string;
+  owner: { id: string; email: string; full_name: string } | null;
+};
+
+export const adminUsers = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ ok: true; data: AdminUserRow[]; mail: boolean } | Denied> => {
+    try {
+      await requireAdmin();
+      const data = await rest<AdminUserRow[]>(
+        "users?is_admin=eq.false" +
+          "&select=id,display_name,full_name,email,avatar_url,custom_avatar_url,is_banned,created_at,dots(id,city,state)" +
+          "&order=created_at.desc&limit=2000",
+      );
+      return { ok: true, data, mail: mailConfigured() };
+    } catch (err) {
+      return denied(err);
+    }
+  },
+);
+
+export const adminAllDots = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ ok: true; data: AdminDotRow[]; mail: boolean } | Denied> => {
+    try {
+      await requireAdmin();
+      const raw = await rest<(Omit<AdminDotRow, "owner"> & { owner: AdminDotRow["owner"] | AdminDotRow["owner"][] })[]>(
+        "dots?select=id,display_name,city,state,note,is_hidden,created_at,owner:users(id,email,full_name)" +
+          "&order=id.desc&limit=5000",
+      );
+      const data = raw.map((d) => ({ ...d, owner: Array.isArray(d.owner) ? (d.owner[0] ?? null) : d.owner }));
+      return { ok: true, data, mail: mailConfigured() };
+    } catch (err) {
+      return denied(err);
+    }
+  },
+);
+
+export type DeleteReport = { ok: true; deleted: number; emailed: number; failed: number; mail: boolean };
+
+const readReason = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 500) : "");
+
+async function logAction(a: {
+  admin_id: string;
+  kind: "delete_user" | "delete_dot";
+  target: string;
+  email: string | null;
+  name: string | null;
+  reason: string;
+}) {
+  await rest("admin_actions", { method: "POST", prefer: "return=minimal", body: JSON.stringify(a) }).catch(
+    (err) => console.error("[admin] could not log action", err),
+  );
+}
+
+export const adminDeleteUsers = createServerFn({ method: "POST" })
+  .validator((input: unknown) => {
+    const i = (input ?? {}) as Record<string, unknown>;
+    const ids = Array.isArray(i["ids"]) ? i["ids"] : [];
+    const clean = [...new Set(ids.filter((x): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)))];
+    const reason = readReason(i["reason"]);
+    if (!clean.length || clean.length > 500 || !reason) throw new Error("Bad request");
+    return { ids: clean, reason };
+  })
+  .handler(async ({ data }): Promise<DeleteReport | Denied> => {
+    try {
+      const adminId = await requireAdmin();
+      let deleted = 0;
+      let emailed = 0;
+      let failed = 0;
+      for (const id of data.ids) {
+        try {
+          const rows = await rest<{ email: string; display_name: string; is_admin: boolean }[]>(
+            `users?id=eq.${encodeURIComponent(id)}&select=email,display_name,is_admin&limit=1`,
+          );
+          const u = rows[0];
+          if (!u || u.is_admin) {
+            failed++;
+            continue;
+          }
+          await rest("rpc/admin_delete_user", { method: "POST", body: JSON.stringify({ p_user: id }) });
+          deleted++;
+          await logAction({ admin_id: adminId, kind: "delete_user", target: id, email: u.email, name: u.display_name, reason: data.reason });
+          const m = await sendMail(u.email, `Your ${SITE.name} account has been deleted`, [
+            `Hi ${u.display_name},`,
+            `Your ${SITE.name} account has been deleted by our team, along with your dot and your messages.`,
+            `Reason: ${data.reason}`,
+            `If you think this was a mistake, just reply to this email or write to ${SITE.email}.`,
+            `— ${SITE.name}`,
+          ]);
+          if (m.sent) emailed++;
+        } catch (err) {
+          console.error("[admin] delete user failed", id, err);
+          failed++;
+        }
+      }
+      return { ok: true, deleted, emailed, failed, mail: mailConfigured() };
+    } catch (err) {
+      return denied(err);
+    }
+  });
+
+export const adminDeleteDots = createServerFn({ method: "POST" })
+  .validator((input: unknown) => {
+    const i = (input ?? {}) as Record<string, unknown>;
+    const ids = Array.isArray(i["ids"]) ? i["ids"] : [];
+    const clean = [...new Set(ids.filter((x): x is number => typeof x === "number" && Number.isInteger(x) && x > 0))];
+    const reason = readReason(i["reason"]);
+    if (!clean.length || clean.length > 2000 || !reason) throw new Error("Bad request");
+    return { ids: clean, reason };
+  })
+  .handler(async ({ data }): Promise<DeleteReport | Denied> => {
+    try {
+      const adminId = await requireAdmin();
+      let deleted = 0;
+      let emailed = 0;
+      let failed = 0;
+      for (const id of data.ids) {
+        try {
+          const rows = await rest<{ city: string; owner: { email: string; display_name: string } | { email: string; display_name: string }[] | null }[]>(
+            `dots?id=eq.${id}&select=city,owner:users(email,display_name)&limit=1`,
+          );
+          const d = rows[0];
+          if (!d) {
+            failed++;
+            continue;
+          }
+          const owner = Array.isArray(d.owner) ? d.owner[0] : d.owner;
+          const ok = await rest<boolean>("rpc/admin_delete_dot", { method: "POST", body: JSON.stringify({ p_dot: id }) });
+          if (!ok) {
+            failed++;
+            continue;
+          }
+          deleted++;
+          await logAction({
+            admin_id: adminId,
+            kind: "delete_dot",
+            target: String(id),
+            email: owner?.email ?? null,
+            name: owner?.display_name ?? null,
+            reason: data.reason,
+          });
+          if (owner?.email) {
+            const m = await sendMail(owner.email, `Your dot on ${SITE.name} was removed`, [
+              `Hi ${owner.display_name},`,
+              `Your dot #${id} (${d.city}) has been removed from the ${SITE.name} map by our team.`,
+              `Reason: ${data.reason}`,
+              `Your account is still active — you can sign in and light a new dot any time.`,
+              `Questions? Reply to this email or write to ${SITE.email}.`,
+              `— ${SITE.name}`,
+            ]);
+            if (m.sent) emailed++;
+          }
+        } catch (err) {
+          console.error("[admin] delete dot failed", id, err);
+          failed++;
+        }
+      }
+      return { ok: true, deleted, emailed, failed, mail: mailConfigured() };
+    } catch (err) {
+      return denied(err);
     }
   });

@@ -6,8 +6,8 @@
  * 1 visitor or 1 crore visitors cost the database the same few queries a minute.
  */
 
-/** Compact dot: [number, lon, lat, firstName, city, state, litAtEpochSeconds, note] */
-export type FeedDot = [number, number, number, string, string, string, number, string | null];
+/** Compact dot: [number, lon, lat, firstName, city, state, litAtEpochSeconds, note, photoUrl] */
+export type FeedDot = [number, number, number, string, string, string, number, string | null, (string | null)?];
 
 export type Feed = {
   v: 1;

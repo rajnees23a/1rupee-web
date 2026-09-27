@@ -51,7 +51,25 @@ export type DbUser = {
   email: string;
   avatar_url: string | null;
   is_banned: boolean;
+  /** their own uploaded photo, used instead of the Google one */
+  custom_avatar_url: string | null;
+  /** they deleted their photo — show a letter everywhere */
+  photo_removed: boolean;
+  /** keep the photo, but not on the public dot card */
+  hide_photo: boolean;
+  /** hide their note on the public dot card */
+  hide_note: boolean;
+  is_admin: boolean;
 };
+
+const USER_COLS =
+  "id,display_name,email,avatar_url,is_banned,custom_avatar_url,photo_removed,hide_photo,hide_note,is_admin";
+
+/** The photo this person has chosen to show (null = show their initial). */
+export function photoOf(u: Pick<DbUser, "avatar_url" | "custom_avatar_url" | "photo_removed">): string | null {
+  if (u.photo_removed) return null;
+  return u.custom_avatar_url || u.avatar_url || null;
+}
 
 /** Create the user on first login, refresh name/photo on later logins. Returns the row. */
 export async function upsertGoogleUser(p: {
@@ -61,7 +79,7 @@ export async function upsertGoogleUser(p: {
   givenName: string;
   picture: string | null;
 }): Promise<DbUser> {
-  const rows = await rest<DbUser[]>("users?on_conflict=google_sub&select=id,display_name,email,avatar_url,is_banned", {
+  const rows = await rest<DbUser[]>(`users?on_conflict=google_sub&select=${USER_COLS}`, {
     method: "POST",
     prefer: "resolution=merge-duplicates,return=representation",
     body: JSON.stringify({
@@ -79,7 +97,7 @@ export async function upsertGoogleUser(p: {
 
 export async function getUserById(id: string): Promise<DbUser | null> {
   const rows = await rest<DbUser[]>(
-    `users?id=eq.${encodeURIComponent(id)}&select=id,display_name,email,avatar_url,is_banned&limit=1`,
+    `users?id=eq.${encodeURIComponent(id)}&select=${USER_COLS}&limit=1`,
   );
   return rows[0] ?? null;
 }
@@ -213,12 +231,62 @@ export type FeedDotRow = {
   note: string | null;
   note_status: "pending" | "approved" | "rejected";
   created_at: string;
+  /** the owner's display choices (embedded from users) */
+  u: Pick<DbUser, "avatar_url" | "custom_avatar_url" | "photo_removed" | "hide_photo" | "hide_note"> | null;
 };
 
 export async function latestPublicDots(limit: number): Promise<FeedDotRow[]> {
   return rest<FeedDotRow[]>(
-    `dots?is_hidden=eq.false&select=id,display_name,city,state,lon,lat,note,note_status,created_at&order=id.desc&limit=${limit}`,
+    `dots?is_hidden=eq.false&select=id,display_name,city,state,lon,lat,note,note_status,created_at,` +
+      `u:users(avatar_url,custom_avatar_url,photo_removed,hide_photo,hide_note)&order=id.desc&limit=${limit}`,
   );
+}
+
+// ── Profile: settings, photo, note ──────────────────────────────────────────────────────
+
+export async function updateUser(
+  id: string,
+  patch: Partial<Pick<DbUser, "custom_avatar_url" | "photo_removed" | "hide_photo" | "hide_note">>,
+): Promise<void> {
+  await rest(`users?id=eq.${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    prefer: "return=minimal",
+    body: JSON.stringify(patch),
+  });
+}
+
+/** Edit the note on this user's own dot. Goes back into the moderation queue. */
+export async function updateMyNote(userId: string, dotId: number, note: string | null): Promise<boolean> {
+  const rows = await rest<{ id: number }[]>(
+    `dots?id=eq.${dotId}&user_id=eq.${encodeURIComponent(userId)}&select=id`,
+    {
+      method: "PATCH",
+      prefer: "return=representation",
+      body: JSON.stringify({ note, note_status: "pending" }),
+    },
+  );
+  return rows.length > 0;
+}
+
+/** Upload a profile photo to the public "avatars" bucket; returns its public URL. */
+export async function uploadAvatar(userId: string, bytes: Uint8Array, contentType: string): Promise<string> {
+  const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+  // a new name each time, so browsers and the CDN never show the old picture
+  const path = `${userId}/${Date.now()}.${ext}`;
+  const key = secretKey();
+  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/avatars/${path}`, {
+    method: "POST",
+    headers: {
+      apikey: key,
+      ...(key.startsWith("sb_") ? {} : { Authorization: `Bearer ${key}` }),
+      "Content-Type": contentType,
+      "x-upsert": "true",
+      "cache-control": "31536000",
+    },
+    body: bytes as unknown as BodyInit,
+  });
+  if (!res.ok) throw new Error(`Storage ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  return `${SUPABASE_URL}/storage/v1/object/public/avatars/${path}`;
 }
 
 export async function allStateCounts(): Promise<{ state: string; dots: number }[]> {

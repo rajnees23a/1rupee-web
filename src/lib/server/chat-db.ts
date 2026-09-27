@@ -11,7 +11,7 @@
  * Kept apart from supabase-admin.ts only to stop that file growing without end. Same
  * secret-key `rest()` helper, same rule: the browser never talks to the database.
  */
-import { countRows, rest } from "./supabase-admin";
+import { countRows, photoOf, rest, type DbUser } from "./supabase-admin";
 
 export type DbConversation = {
   id: string;
@@ -213,15 +213,46 @@ export async function dotOwner(dotId: number): Promise<DotOwner | null> {
   return { dotId: d.id, userId: d.user_id, name: d.display_name, city: d.city, state: d.state };
 }
 
-/** The other person in a conversation, as the map shows them (never their email). */
-export async function publicUser(userId: string): Promise<{ name: string; dotId: number | null; city: string } | null> {
-  const rows = await rest<{ id: number; display_name: string; city: string }[]>(
-    `dots?user_id=eq.${enc(userId)}&is_hidden=eq.false&select=id,display_name,city&order=id.desc&limit=1`,
+export type PublicPerson = {
+  name: string;
+  dotId: number | null;
+  city: string;
+  state: string;
+  /** their dot's note, unless they hid it or it was rejected */
+  note: string | null;
+  /** their photo, unless they hid or removed it */
+  photo: string | null;
+};
+
+type Prefs = Pick<DbUser, "avatar_url" | "custom_avatar_url" | "photo_removed" | "hide_photo" | "hide_note">;
+const PREF_COLS = "avatar_url,custom_avatar_url,photo_removed,hide_photo,hide_note";
+
+/** The other person in a conversation, exactly as their dot card shows them (never their email). */
+export async function publicUser(userId: string): Promise<PublicPerson | null> {
+  const rows = await rest<
+    { id: number; display_name: string; city: string; state: string; note: string | null; note_status: string; u: Prefs | null }[]
+  >(
+    `dots?user_id=eq.${enc(userId)}&is_hidden=eq.false` +
+      `&select=id,display_name,city,state,note,note_status,u:users(${PREF_COLS})&order=id.desc&limit=1`,
   );
   const d = rows[0];
-  if (d) return { name: d.display_name, dotId: d.id, city: d.city };
-  const u = await rest<{ display_name: string }[]>(`users?id=eq.${enc(userId)}&select=display_name&limit=1`);
-  return u[0] ? { name: u[0].display_name, dotId: null, city: "" } : null;
+  if (d) {
+    return {
+      name: d.display_name,
+      dotId: d.id,
+      city: d.city,
+      state: d.state,
+      note: d.note && d.note_status !== "rejected" && !d.u?.hide_note ? d.note : null,
+      photo: d.u && !d.u.hide_photo ? photoOf(d.u) : null,
+    };
+  }
+  const u = await rest<({ display_name: string } & Prefs)[]>(
+    `users?id=eq.${enc(userId)}&select=display_name,${PREF_COLS}&limit=1`,
+  );
+  const x = u[0];
+  return x
+    ? { name: x.display_name, dotId: null, city: "", state: "", note: null, photo: x.hide_photo ? null : photoOf(x) }
+    : null;
 }
 
 /** The recipient's "allow messages" switch — checked before we even open the compose box. */

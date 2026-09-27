@@ -36,7 +36,9 @@ function Privacy() {
       <Section title="2. What is public">
         <p>
           Your <strong>first name</strong>, <strong>city and state</strong>, <strong>Dot number</strong>, the time you
-          joined and your <strong>note</strong> are visible to anyone on the map and on your shareable Dot Card. Your dot
+          joined, your <strong>note</strong> and your <strong>profile photo</strong> are visible to anyone on the map and
+          on your shareable Dot Card. You can hide your photo or your note, change your photo or remove it at any time
+          from Settings (tap your picture, top right). Your dot
           is shown about 50–100 metres away from where you are, in a random direction. Your email, surname, phone and exact
           location are never shown.
         </p>

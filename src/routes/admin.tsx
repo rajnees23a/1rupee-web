@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { DotsPanel, UsersPanel } from "@/components/AdminPeople";
 import {
   adminFindDot,
   adminModerateDot,
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/admin")({
   component: Admin,
 });
 
-type Tab = "notes" | "reports" | "chats" | "payments" | "find";
+type Tab = "notes" | "reports" | "chats" | "users" | "dots" | "payments" | "find";
 type Gate = "loading" | "login" | "not_admin" | "error" | "ok";
 
 function ago(iso: string | null) {
@@ -141,6 +142,8 @@ function Admin() {
                   ["notes", `Notes (${ov.pendingNotes})`],
                   ["reports", `Reports (${ov.openReports})`],
                   ["chats", `Chats (${ov.openChatReports})`],
+                  ["users", `Users (${ov.users})`],
+                  ["dots", `Dots (${ov.dots})`],
                   ["payments", "Payments"],
                   ["find", "Find a dot"],
                 ] as const
@@ -154,6 +157,9 @@ function Admin() {
                 </button>
               ))}
             </nav>
+
+            {tab === "users" && <UsersPanel onChanged={() => void refresh()} />}
+            {tab === "dots" && <DotsPanel onChanged={() => void refresh()} />}
 
             {tab === "notes" && (
               <section className="mt-4 space-y-2">

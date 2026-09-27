@@ -58,6 +58,8 @@ export type MapDot = {
   at: number;
   /** optional public note shown when someone taps the dot */
   note?: string;
+  /** the owner's profile photo, if they chose to show it on their dot card */
+  photo?: string;
 };
 
 export type ActivityEvent = {
