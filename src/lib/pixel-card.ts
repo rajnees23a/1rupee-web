@@ -177,7 +177,10 @@ export async function renderPixelCard(d: CardData): Promise<Blob> {
   ctx.fillStyle = "#2a1406";
   ctx.font = `700 40px ${DISPLAY}`;
   ctx.textAlign = "center";
-  ctx.fillText("₹1", 140, 154);
+  // a glowing dot, matching the badge on the site (no "₹1" — nothing is sold)
+  ctx.beginPath();
+  ctx.arc(140, 140, 13, 0, Math.PI * 2);
+  ctx.fill();
   ctx.textAlign = "left";
   ctx.fillStyle = "#f4f5fb";
   ctx.font = `700 44px ${DISPLAY}`;

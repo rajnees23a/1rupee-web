@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IndiaMap, type MapHandle } from "@/components/IndiaMap";
 import { ActivityTicker } from "@/components/ActivityTicker";
@@ -11,8 +11,8 @@ import { UserMenu } from "@/components/UserMenu";
 import { HowItWorks } from "@/components/HowItWorks";
 import { WelcomePopup } from "@/components/WelcomePopup";
 import { getMe, signOut } from "@/lib/auth.functions";
-import { confirmDotPayment, getMyDot, startDotPayment, type PublicDot } from "@/lib/pay.functions";
-import { RAZORPAY_TEST_MODE } from "@/lib/google-config";
+import { claimFreeDot, getMyDot, type PublicDot } from "@/lib/pay.functions";
+import { startConversation, unreadTotal } from "@/lib/chat.functions";
 import { FEED_POLL_MS, FEED_URL, type Feed } from "@/lib/feed";
 import { REPORT_REASONS, reportDot } from "@/lib/admin.functions";
 import { renderPixelCard } from "@/lib/pixel-card";
@@ -55,9 +55,9 @@ function readExactSpot(n: number): LonLat | null {
 
 export const Route = createFileRoute("/")({
   head: () => {
-    const title = "Ek Diya — buy your ₹1 dot on India's live map";
+    const title = "Ek Diya — light up your dot on India's live map";
     const description =
-      "Buy the Ek Diya Dot for ₹1: your own numbered glowing dot on a live map of India, with your name, city and note, plus a downloadable Dot Card. One-time ₹1, delivered instantly. Not a donation or charity.";
+      "Put yourself on a live map of India — free. Sign in, pick your city, leave a short note, and your own glowing dot appears, with a Dot Card you can share.";
     const image = `${SITE_URL}/og-image.png`;
     return {
       meta: [
@@ -74,7 +74,7 @@ export const Route = createFileRoute("/")({
         { property: "og:image:type", content: "image/png" },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
-        { property: "og:image:alt", content: "A glowing map of India lit up with dots — One Rupee. One Dot. One India." },
+        { property: "og:image:alt", content: "A glowing map of India lit up with dots — One tap. One dot. One India." },
         { property: "og:locale", content: "en_IN" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
@@ -95,26 +95,19 @@ const NOTE_MAX = 140;
 type SheetKey = null | "stories" | "about" | "faq" | "share" | "states";
 
 const FAQ: [string, string][] = [
-  ["What is Ek Diya?", "An online shop with exactly one thing for sale: the Ek Diya Dot. For ₹1 you get your own numbered glowing dot on this live map of India — and the more dots people buy, the brighter the country gets."],
+  ["What is Ek Diya?", "A live map of India that anyone can put themselves on. Sign in, pick your city, leave a short note, and a glowing dot appears near you. The more people join, the brighter the country gets."],
+  ["What does it cost?", "Nothing. It's completely free. There is no payment anywhere on this site — no card, no UPI, nothing to buy."],
   [
-    "What exactly do I get for my ₹1?",
-    "Four things, instantly: (1) one permanent numbered dot on the live map, (2) your first name, city and a short note shown when someone taps it, (3) a downloadable Dot Card image you can share, and (4) a personal link that flies straight to your dot.",
+    "What do I get?",
+    "Four things, instantly: (1) a permanent numbered dot on the live map, (2) your first name, city and a short note shown when someone taps it, (3) a downloadable Dot Card image you can share, and (4) a personal link that flies straight to your dot.",
   ],
-  ["Is it really just ₹1?", "Yes. ₹1 one time, inclusive of all taxes. No subscription, no auto-debit, no hidden charges. See the Pricing page."],
-  [
-    "Is it a donation or a fundraiser?",
-    "No. Ek Diya is not a charity, NGO, donation platform or fundraiser, and nothing is collected on behalf of any other person or cause. Your ₹1 is simply the price of the digital dot you're buying — like buying a sticker or a wallpaper. It isn't tax-deductible.",
-  ],
-  [
-    "Where does my ₹1 go?",
-    "It's the sale price of your dot. It covers the map, hosting, database and payment-gateway fees — nothing is passed on to anyone else.",
-  ],
-  ["When does my dot appear?", "Right after your payment is verified on our server. Clicking a button alone never creates a dot."],
-  ["Can anyone see where I live?", "No. Everyone else sees your dot about 50–100 metres away from where you are, in a random direction. Only you, on your own phone or laptop, see it at your exact spot — that exact spot never leaves your device."],
+  ["Can I light more than one dot?", "One dot per Google account — that's what keeps the map honest instead of filling up with duplicates."],
+  ["Why do I have to sign in?", "Only to keep it to one dot per person, and so you can find your dot again from any device. We never see your password and never post anything anywhere."],
+  ["When does my dot appear?", "Straight away, the moment you finish. No waiting, no approval queue."],
+  ["Can anyone see where I live?", "No. Everyone else sees your dot about 50–100 metres away from where you are, in a random direction. Only you, on your own phone or laptop, see it at your exact spot — and that exact spot never leaves your device."],
   ["What do other people see?", "Your first name, city and state, your dot number and your note. Never your email, surname or phone number."],
-  ["Is my payment safe?", "Payments go through a licensed payment gateway using UPI or cards. We never see your card number, UPI PIN or bank password."],
   ["Can I change or remove my note?", "Yes — email us from the Contact page and we'll edit or remove it. We also remove notes that are abusive or share private details."],
-  ["Can I get a refund?", "Failed or double payments are refunded automatically in 5–7 working days. A successful ₹1 that created your dot can't be refunded — see the Refund Policy."],
+  ["Can I remove my dot completely?", "Yes. Email us from the Contact page and we'll take it off the map."],
 ];
 
 function timeAgo(at: number) {
@@ -127,6 +120,7 @@ function timeAgo(at: number) {
 
 
 function Home() {
+  const navigate = useNavigate();
   const mapRef = useRef<MapHandle>(null);
   const [dots, setDots] = useState<MapDot[]>([]);
   const [events, setEvents] = useState<ActivityEvent[]>([]);
@@ -140,6 +134,9 @@ function Home() {
   const [sheet, setSheet] = useState<SheetKey>(null);
   // "Report" from a dot's popup
   const [reportTarget, setReportTarget] = useState<{ pixelId: number; name: string } | null>(null);
+  // "Message" on someone's dot: either a gate popup, or off to /messages.
+  const [msgGate, setMsgGate] = useState<null | { state: "login" | "no_dot" | "busy" | "error"; name: string; text?: string }>(null);
+  const [unread, setUnread] = useState(0);
   const [reportReason, setReportReason] = useState<string | null>(null);
   const [reportDetails, setReportDetails] = useState("");
   const [reportState, setReportState] = useState<"idle" | "sending" | "sent" | "error">("idle");
@@ -538,6 +535,52 @@ function Home() {
       });
   }, [user?.verified, showMyDot]);
 
+  /**
+   * "Message" on someone's dot. The server decides whether this is allowed; we only
+   * turn its answer into the right popup. Three states matter to a visitor:
+   * signed out, signed in but no dot yet, and ready.
+   */
+  const messageDot = useCallback(
+    async (d: { pixelId: number; name: string }) => {
+      setMsgGate({ state: "busy", name: d.name });
+      const r = await startConversation({ data: { dotId: d.pixelId } }).catch(() => null);
+      if (r?.ok) {
+        setMsgGate(null);
+        // No conversation row exists until the first message is sent, so a brand-new
+        // chat is addressed by the dot instead.
+        void navigate({
+          to: "/messages",
+          search: r.conversationId ? { c: r.conversationId } : { to: r.dotId },
+        });
+        return;
+      }
+      const reason = r?.reason ?? "server";
+      if (reason === "login") return setMsgGate({ state: "login", name: d.name });
+      if (reason === "no_dot") return setMsgGate({ state: "no_dot", name: d.name });
+      setMsgGate({ state: "error", name: d.name, text: MESSAGE_GATE_ERRORS[reason] ?? MESSAGE_GATE_ERRORS.server });
+    },
+    [navigate],
+  );
+
+  // Unread badge. Only while signed in, and only when the tab is visible.
+  useEffect(() => {
+    if (!user?.verified) {
+      setUnread(0);
+      return;
+    }
+    let stop = false;
+    const tick = async () => {
+      const n = await unreadTotal().catch(() => 0);
+      if (!stop) setUnread(n);
+    };
+    void tick();
+    const iv = window.setInterval(() => !document.hidden && void tick(), 20000);
+    return () => {
+      stop = true;
+      window.clearInterval(iv);
+    };
+  }, [user?.verified]);
+
   const viewMyDot = useCallback(() => {
     stopTourRef.current?.();
     mapRef.current?.focusMine();
@@ -545,6 +588,8 @@ function Home() {
   }, []);
 
   const [payError, setPayError] = useState<string | null>(null);
+  /** Their account already has a dot — offer to show it instead of a dead end. */
+  const [alreadyLit, setAlreadyLit] = useState(false);
 
   const payDemo = useCallback(() => {
     if (!place) return;
@@ -570,7 +615,8 @@ function Home() {
     }, 1600);
   }, [place, user, note, showMyDot, dotSpot]);
 
-  const pay = useCallback(async () => {
+  /** Light the dot. Free: one short server call, no gateway in between. */
+  const lightDot = useCallback(async () => {
     if (!place) return;
     if (!user?.verified) return payDemo();
     setPayError(null);
@@ -579,6 +625,7 @@ function Home() {
       setPayError(msg);
       setStep("found");
     };
+    setAlreadyLit(false);
     try {
       // Privacy: the PUBLIC dot sits ~50–100 m from you (or around the picked city) — never the exact spot.
       const j = dotSpot(place);
@@ -589,7 +636,7 @@ function Home() {
       } catch {
         /* storage unavailable */
       }
-      const start = await startDotPayment({
+      const done = await claimFreeDot({
         data: {
           city: place.city,
           state: place.state,
@@ -598,49 +645,24 @@ function Home() {
           note: note.trim().slice(0, NOTE_MAX),
           ...(ref ? { ref } : {}),
         },
-      });
-      if (!start.ok) return back(PAY_ERRORS[start.reason]);
+      }).catch(() => null);
 
-      const Razorpay = await loadRazorpay();
-      const rzp = new Razorpay({
-        key: start.keyId,
-        order_id: start.razorpayOrderId,
-        amount: start.amount,
-        currency: "INR",
-        name: "Ek Diya",
-        description: `Light up my dot in ${place.city}`,
-        prefill: { name: start.name },
-        theme: { color: "#ff6a3d" },
-        modal: { ondismiss: () => back("Payment cancelled — your dot is waiting whenever you're ready.") },
-        handler: async (resp: {
-          razorpay_order_id: string;
-          razorpay_payment_id: string;
-          razorpay_signature: string;
-        }) => {
-          setStep("paying");
-          const done = await confirmDotPayment({ data: resp }).catch(() => null);
-          if (!done || !done.ok) {
-            return back(
-              "We couldn't confirm the payment yet. If money was deducted, your dot will appear automatically — or it's refunded.",
-            );
-          }
-          if (exactSpot) saveExactSpot(done.dot.number, exactSpot);
-          showMyDot(done.dot, true);
-          setPixels((p) => Math.max(p + 1, done.dot.number));
-          try {
-            sessionStorage.removeItem("1r_ref");
-          } catch {
-            /* ignore */
-          }
-          setStep("success");
-        },
-      });
-      rzp.on("payment.failed", () => {
-        /* Razorpay shows its own retry screen; we only react when the window closes */
-      });
-      rzp.open();
+      if (!done || !done.ok) {
+        if (done && !done.ok && done.reason === "already") setAlreadyLit(true);
+        return back(CLAIM_ERRORS[done?.reason ?? "server"]);
+      }
+
+      if (exactSpot) saveExactSpot(done.dot.number, exactSpot);
+      showMyDot(done.dot, true);
+      setPixels((p) => Math.max(p + 1, done.dot.number));
+      try {
+        sessionStorage.removeItem("1r_ref");
+      } catch {
+        /* ignore */
+      }
+      setStep("success");
     } catch {
-      back("Couldn't open the payment window. Check your connection and try again.");
+      back("Couldn't light your dot just now. Check your connection and try again.");
     }
   }, [place, user, note, payDemo, showMyDot, dotSpot]);
 
@@ -649,7 +671,7 @@ function Home() {
   // referral code (kept in sessionStorage so a later verified payment can be credited to them).
   const shareLink = pixel ? `${window.location.origin}/?p=${pixel.number}` : "";
   const shareText = pixel
-    ? `I just lit up my dot on India's map for ₹1 🇮🇳✨ I'm Dot #${formatIN(pixel.number)} from ${pixel.city}. Find your place:`
+    ? `I just lit up my dot on India's map ✨ I'm Dot #${formatIN(pixel.number)} from ${pixel.city}. Light up yours:`
     : "";
   const [card, setCard] = useState<{ blob: Blob; url: string } | null>(null);
   const [cardBusy, setCardBusy] = useState(false);
@@ -758,8 +780,8 @@ function Home() {
         {/* top bar */}
         <header className="pointer-events-none flex items-start justify-between">
           <div className="pointer-events-auto flex items-center gap-2">
-            <span className="gradient-hot font-display grid size-9 place-items-center rounded-2xl text-sm font-bold text-primary-foreground">
-              ₹1
+            <span className="gradient-hot grid size-9 place-items-center rounded-2xl">
+              <span className="size-2.5 rounded-full bg-primary-foreground shadow-[0_0_10px_2px_rgba(255,255,255,0.65)]" />
             </span>
             <span className="font-display text-sm font-semibold tracking-tight">Ek Diya</span>
             {DEMO_MODE && (
@@ -786,6 +808,7 @@ function Home() {
           <UserMenu
             user={user}
             dotNumber={pixel?.number ?? null}
+            unread={unread}
             onSignedIn={signedInFromHeader}
             onViewDot={viewMyDot}
             onSignOut={() => void doSignOut()}
@@ -799,20 +822,20 @@ function Home() {
         )}
 
         {/* hero */}
-        <section
-          className={`pointer-events-none mt-8 max-w-xl transition-opacity duration-500 sm:mt-14 md:mt-32 ${
-            exploring ? "md:opacity-30" : ""
-          }`}
-        >
+        <section className="pointer-events-none mt-8 max-w-xl sm:mt-14 md:mt-32">
+          {/* Only the WORDS step aside while someone explores the map — the buttons below
+              keep full opacity, so "LIGHT UP MY DOT" is never dimmed when they're ready
+              to tap it. */}
+          <div className={`transition-opacity duration-300 ${exploring ? "md:opacity-25" : ""}`}>
           <h1 className="font-display text-[2.6rem] leading-[0.92] font-bold sm:text-6xl md:text-[3.1rem]">
-            ONE RUPEE.
+            ONE TAP.
             <br />
             ONE DOT.
             <br />
             <span className="text-gradient-hot">ONE INDIA.</span>
           </h1>
           <p className="mt-3 text-sm text-muted-foreground sm:text-base">
-            Buy your own glowing dot on India's live map — <span className="text-foreground">₹1, one time</span>.
+            Light up your own glowing dot on India's live map — <span className="text-foreground">free</span>.
           </p>
           {/* The deal in one glance — or, once you've lit your dot, who you are on the map */}
           {pixel ? (
@@ -822,13 +845,14 @@ function Home() {
             </p>
           ) : (
             <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.8rem] sm:text-sm">
-              <span className="font-semibold text-primary">Pay ₹1</span>
+              <span className="font-semibold text-primary">Sign in</span>
               <span aria-hidden className="text-muted-foreground">→</span>
               <span>your dot appears instantly</span>
               <span aria-hidden className="text-muted-foreground">→</span>
               <span>share your Dot Card ✨</span>
             </p>
           )}
+          </div>
 
           <div className="pointer-events-none mt-5 flex flex-wrap items-center gap-2 [&>*]:pointer-events-auto">
             {pixel ? (
@@ -856,7 +880,7 @@ function Home() {
                   onClick={startFlow}
                   className="gradient-hot glow-ring font-display rounded-full px-[1.1rem] py-3.5 text-sm font-bold tracking-wide whitespace-nowrap text-primary-foreground transition-transform active:scale-95 sm:px-6"
                 >
-                  LIGHT UP MY DOT · ₹1
+                  LIGHT UP MY DOT
                 </button>
                 <button
                   onClick={toggleTour}
@@ -897,6 +921,7 @@ function Home() {
               setReportDetails("");
               setReportState("idle");
             }}
+            onMessage={(d) => void messageDot(d)}
           />
           {tourStep !== null && (
             <div className="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center px-4 md:top-24 md:pl-[40%] md:pr-[330px]">
@@ -930,10 +955,17 @@ function Home() {
           className="pointer-events-none fixed inset-y-0 left-0 -z-[5] hidden w-[52%] bg-gradient-to-r from-[#0b1022]/90 via-[#0b1022]/55 to-transparent md:block"
         />
 
-        <div className="flex-1" />
+        {/* Phones/tablets: pushes the counter down so it sits under the map.
+            Desktop: no push — the counter follows the hero, so the left column reads
+            as one block (headline → buttons → counter) instead of leaving a gap. */}
+        <div className="flex-1 md:hidden" />
 
         {/* live stats + activity */}
-        <section className="pointer-events-none mt-8 mb-24 flex flex-col-reverse gap-3 sm:mb-8 sm:grid sm:grid-cols-[1fr_1.1fr] sm:items-end md:mb-4 md:block">
+        <section
+          className={`pointer-events-none mt-8 mb-24 flex flex-col-reverse gap-3 transition-opacity duration-300 sm:mb-8 sm:grid sm:grid-cols-[1fr_1.1fr] sm:items-end md:mt-7 md:mb-4 md:block ${
+            exploring ? "md:opacity-25" : ""
+          }`}
+        >
           <div className="pointer-events-auto glass-card rounded-3xl px-4 py-4 md:max-w-sm">
             <p className="text-[0.62rem] font-bold tracking-[0.25em] text-muted-foreground">
               INDIA IS LIGHTING UP
@@ -953,7 +985,7 @@ function Home() {
                   <span className="font-semibold text-foreground">#{myRank}</span>
                 </span>
               ) : (
-                <span>₹1 = 1 dot</span>
+                <span>1 person = 1 dot</span>
               )}
             </p>
 
@@ -1057,46 +1089,34 @@ function Home() {
         </div>
       </div>
 
-      {/* Machine-readable proof that this page sells one product at one price
-          (search engines and payment-gateway reviewers both read this). */}
+      {/* Nothing is sold here, so there is no Product/Offer markup — describing the
+          site as a priced product would simply be false. */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: JSON.stringify({
             "@context": "https://schema.org",
-            "@type": "Product",
-            name: SITE.productName,
+            "@type": "WebSite",
+            name: SITE.name,
+            url: SITE_URL,
             description:
-              "A digital novelty item: one permanent numbered glowing dot on a live map of India, shown with your first name, city and a short note, plus a downloadable Dot Card image. Delivered instantly on screen.",
-            brand: { "@type": "Brand", name: SITE.name },
-            category: "Digital goods",
-            url: `${SITE_URL}/pricing`,
+              "A live map of India that anyone can put themselves on. Sign in, pick your city, leave a short note, and your own glowing dot appears — free.",
             image: `${SITE_URL}/og-image.png`,
-            offers: {
-              "@type": "Offer",
-              price: "1.00",
-              priceCurrency: "INR",
-              availability: "https://schema.org/InStock",
-              url: SITE_URL,
-              seller: { "@type": "Organization", name: SITE.legalName, url: SITE_URL },
-            },
           }),
         }}
       />
 
-      {/* Footer — plain, always-visible links to what we sell and every policy page.
-          Payment gateways and search engines look for exactly this, so it lives in the
-          page itself (not only inside the About/FAQ sheets). */}
+      {/* Footer — plain, always-visible links to what this is and every policy page,
+          in the page itself rather than only inside the About/FAQ sheets. */}
       <footer className="surface-night relative z-10 mt-10 border-t border-border px-4 pt-8 pb-28">
         <div className="mx-auto max-w-2xl text-center">
           <p className="font-display text-sm font-semibold">{SITE.name}</p>
           <p className="mx-auto mt-2 max-w-md text-xs text-muted-foreground">
-            We sell one digital product: the {SITE.name} Dot — your own numbered glowing dot on this live map of
-            India, plus a downloadable Dot Card. <span className="text-foreground">₹1, one time, inclusive of all
-            taxes, delivered instantly.</span>
+            A live map of India that anyone can put themselves on. Sign in, pick your city, leave a note, and your
+            own glowing dot appears — <span className="text-foreground">free, one dot per account</span>.
           </p>
           <p className="mx-auto mt-2 max-w-md text-xs text-muted-foreground">
-            Not a charity, NGO, donation platform or fundraiser. Nothing is collected for any other person or cause.
+            Nothing is for sale here and we never ask you for money.
           </p>
           <LegalLinks className="mt-5 text-xs" />
           <p className="mt-5 text-[0.7rem] text-muted-foreground">
@@ -1135,7 +1155,78 @@ function Home() {
         </div>
       </nav>
 
-      {/* ₹1 flow */}
+      {/* "Message" gate — shown when someone taps Message on a dot but isn't ready yet */}
+      {msgGate && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-label="Message">
+          <button aria-label="Close" onClick={() => setMsgGate(null)} className="absolute inset-0 bg-background/70 backdrop-blur-sm" />
+          <div className="animate-sheet-up glass-card relative w-full max-w-sm rounded-t-4xl px-6 pt-5 pb-7 text-center sm:rounded-4xl">
+            {msgGate.state === "busy" ? (
+              <>
+                <div className="animate-soft-pulse mx-auto size-8 rounded-full bg-primary" />
+                <p className="font-display mt-4 text-lg">Opening chat…</p>
+              </>
+            ) : msgGate.state === "login" ? (
+              <>
+                <p className="text-4xl">👋</p>
+                <h2 className="font-display mt-2 text-xl font-bold">Sign in first</h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  You need an account before you can message {msgGate.name}. It takes one tap — we never see your
+                  password and never post anything.
+                </p>
+                <button
+                  onClick={() => {
+                    setMsgGate(null);
+                    startFlow();
+                  }}
+                  className="gradient-hot font-display mt-5 w-full rounded-full py-3.5 text-sm font-bold text-primary-foreground"
+                >
+                  SIGN IN &amp; LIGHT MY DOT
+                </button>
+              </>
+            ) : msgGate.state === "no_dot" ? (
+              <>
+                <p className="text-4xl">🪔</p>
+                <h2 className="font-display mt-2 text-xl font-bold">Oye, pehle apni light to jala!</h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  You&apos;re standing in the dark trying to talk to someone holding a lamp. Slightly awkward.
+                </p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Light up your own dot — free, takes 30 seconds — and then chat away with {msgGate.name}.
+                </p>
+                <button
+                  onClick={() => {
+                    setMsgGate(null);
+                    startFlow();
+                  }}
+                  className="gradient-hot font-display mt-5 w-full rounded-full py-3.5 text-sm font-bold text-primary-foreground"
+                >
+                  LIGHT UP MY DOT
+                </button>
+                <button
+                  onClick={() => setMsgGate(null)}
+                  className="mt-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                >
+                  Maybe later
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="text-4xl">😕</p>
+                <h2 className="font-display mt-2 text-xl font-bold">Couldn&apos;t open that chat</h2>
+                <p className="mt-2 text-sm text-muted-foreground">{msgGate.text}</p>
+                <button
+                  onClick={() => setMsgGate(null)}
+                  className="glass-card font-display mt-5 w-full rounded-full py-3 text-sm font-semibold"
+                >
+                  OK
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* light-up flow */}
       <WelcomePopup
         open={welcomeOpen && !flowOpen && !howOpen && !pixel}
         onClose={closeWelcome}
@@ -1165,7 +1256,7 @@ function Home() {
         }}
       />
 
-      <Sheet open={flowOpen} onClose={() => setFlowOpen(false)} label="Light up your ₹1">
+      <Sheet open={flowOpen} onClose={() => setFlowOpen(false)} label="Light up your dot">
         {step !== "success" && (
           <FlowSteps
             current={step === "note" ? 2 : step === "found" || step === "paying" ? 3 : 1}
@@ -1326,7 +1417,7 @@ function Home() {
             </p>
             {user && (
               <p className="mt-1 text-xs text-muted-foreground">
-                Paying as <span className="font-semibold text-foreground">{user.firstName}</span>
+                Lighting it as <span className="font-semibold text-foreground">{user.firstName}</span>
                 {user.verified && (
                   <>
                     {" "}·{" "}
@@ -1338,49 +1429,45 @@ function Home() {
               </p>
             )}
             <div className="glass-card mt-5 rounded-3xl px-4 py-4">
-              <p className="font-display text-3xl font-bold text-primary">₹1</p>
+              <p className="font-display text-3xl font-bold text-primary">Free</p>
               <p className="mt-1 text-[0.68rem] font-semibold tracking-[0.2em] text-muted-foreground">
-                ONE TIME · NO SUBSCRIPTION · NO HIDDEN CHARGES
+                ONE DOT PER ACCOUNT · YOURS FOREVER
               </p>
             </div>
             {payError && (
               <p className="mt-4 rounded-2xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{payError}</p>
             )}
-            <button
-              onClick={() => void pay()}
-              className="gradient-hot font-display mt-5 w-full rounded-full py-3.5 text-sm font-bold text-primary-foreground"
-            >
-              LIGHT UP MY DOT FOR ₹1
-            </button>
+            {alreadyLit ? (
+              <button
+                onClick={() => {
+                  setFlowOpen(false);
+                  viewMyDot();
+                }}
+                className="gradient-hot font-display mt-5 w-full rounded-full py-3.5 text-sm font-bold text-primary-foreground"
+              >
+                📍 VIEW MY DOT
+              </button>
+            ) : (
+              <button
+                onClick={() => void lightDot()}
+                className="gradient-hot font-display mt-5 w-full rounded-full py-3.5 text-sm font-bold text-primary-foreground"
+              >
+                LIGHT UP MY DOT
+              </button>
+            )}
             <p className="mt-3 text-[0.7rem] text-muted-foreground">
               By continuing you agree to our{" "}
-              <a href="/terms" target="_blank" className="underline underline-offset-2">Terms</a>,{" "}
-              <a href="/privacy" target="_blank" className="underline underline-offset-2">Privacy Policy</a> and{" "}
-              <a href="/refund" target="_blank" className="underline underline-offset-2">Refund Policy</a>.
+              <a href="/terms" target="_blank" className="underline underline-offset-2">Terms</a> and{" "}
+              <a href="/privacy" target="_blank" className="underline underline-offset-2">Privacy Policy</a>.
             </p>
-            {user?.verified ? (
-              RAZORPAY_TEST_MODE && (
-                <p className="mt-3 text-[0.7rem] text-muted-foreground">
-                  Test mode — use Razorpay's test UPI/card. No real money moves.
-                </p>
-              )
-            ) : (
-              DEMO_MODE && (
-                <p className="mt-3 text-[0.7rem] text-muted-foreground">
-                  Demo checkout — no real money moves until the payment gateway is connected.
-                </p>
-              )
-            )}
           </div>
         )}
 
         {step === "paying" && (
           <div className="py-8 text-center">
             <div className="animate-soft-pulse mx-auto size-10 rounded-full bg-accent-lime" />
-            <p className="font-display mt-4 text-lg">Confirming your ₹1…</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Your dot appears only after the payment is verified.
-            </p>
+            <p className="font-display mt-4 text-lg">Lighting your dot…</p>
+            <p className="mt-1 text-sm text-muted-foreground">Putting you on the map. One second.</p>
           </div>
         )}
 
@@ -1509,7 +1596,7 @@ function Home() {
               }}
               className="gradient-hot shrink-0 rounded-full px-3 py-1.5 font-bold text-primary-foreground"
             >
-              ₹1
+              Light mine
             </button>
             <button
               onClick={() => setInvite(null)}
@@ -1617,17 +1704,17 @@ function Home() {
       </Sheet>
 
       <Sheet open={sheet === "about"} onClose={() => setSheet(null)} label="About">
-        <h2 className="font-display text-xl font-bold">One rupee. One dot. One India.</h2>
+        <h2 className="font-display text-xl font-bold">One tap. One dot. One India.</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          We sell one digital thing: the <span className="text-foreground">Ek Diya Dot</span>. ₹1 buys you a permanent
-          numbered dot on this live map of India — plus a Dot Card you can download and share. The more people buy one,
-          the brighter India gets, state by state.
+          A live map of India that anyone can put themselves on. Pick your city, leave a short note, and your own
+          glowing dot appears — plus a Dot Card you can download and share. The more people join, the brighter India
+          gets, state by state.
         </p>
         <ol className="mt-4 space-y-2 text-sm">
           {[
-            ["1", "Pay ₹1", "One time, all taxes included. UPI or card. No subscription."],
+            ["1", "Sign in with Google", "Just so it stays one dot per person. No password, nothing posted anywhere."],
             ["2", "We find your area", "Only a rough area near your city — never your exact location."],
-            ["3", "Your dot is delivered", "Instantly: your dot on the map, your note, and your Dot Card to share."],
+            ["3", "Your dot lights up", "Instantly: your dot on the map, your note, and your Dot Card to share."],
           ].map(([n, t, d]) => (
             <li key={n} className="glass-card flex gap-3 rounded-2xl px-4 py-3">
               <span className="gradient-hot font-display grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold text-primary-foreground">
@@ -1641,9 +1728,8 @@ function Home() {
           ))}
         </ol>
         <p className="mt-3 text-xs text-muted-foreground">
-          A fun internet product — <span className="text-foreground">not a charity, NGO, donation platform,
-          fundraiser, government scheme, crypto/NFT or investment</span>. Nothing is collected for anyone else: your ₹1
-          is simply the price of your dot.
+          A fun internet project — <span className="text-foreground">free, with nothing for sale</span>. Not a
+          charity, NGO, fundraiser, government scheme, crypto/NFT or investment. We never ask you for money.
         </p>
         <Link
           to="/about"
@@ -1699,6 +1785,26 @@ function usePersistentToggle(hiddenKey: string) {
   return { open, set };
 }
 
+const CLAIM_ERRORS: Record<string, string> = {
+  login: "Please sign in with Google again.",
+  banned: "This account can't light dots.",
+  already: "You've already lit a dot — one per account.",
+  too_many: "Too many tries in a few minutes — take a breath and try again shortly.",
+  not_configured: "Our server isn't set up yet. Please try again later.",
+  server: "Something went wrong on our side. Please try again.",
+};
+
+const MESSAGE_GATE_ERRORS: Record<string, string> = {
+  banned: "This account can't send messages.",
+  blocked: "You can't message this person.",
+  not_accepting: "This person has turned messages off.",
+  self: "That's your own dot 🙂",
+  gone: "That dot isn't on the map any more.",
+  too_many: "You've started a lot of new chats today — try again tomorrow.",
+  not_configured: "Messages aren't switched on yet. Try again later.",
+  server: "Couldn't open that chat. Please try again.",
+};
+
 /** "Step 2 of 3" with three little bars, plus an optional back link. */
 function FlowSteps({ current, onBack }: { current: 1 | 2 | 3; onBack?: () => void }) {
   const labels = ["Your place", "Your note", "Light it"];
@@ -1730,32 +1836,3 @@ function FlowSteps({ current, onBack }: { current: 1 | 2 | 3; onBack?: () => voi
   );
 }
 
-// ---- Razorpay Checkout ---------------------------------------------------------------------
-const PAY_ERRORS: Record<"login" | "banned" | "too_many" | "not_configured" | "not_paid" | "server", string> = {
-  login: "Please sign in with Google again.",
-  banned: "This account can't light dots.",
-  too_many: "Too many tries in a few minutes — take a breath and try again shortly.",
-  not_configured: "Payments aren't set up yet on the server.",
-  not_paid: "We couldn't confirm that payment.",
-  server: "Something went wrong on our side. Please try again.",
-};
-
-type RazorpayInstance = { open: () => void; on: (event: string, cb: (e: unknown) => void) => void };
-type RazorpayCtor = new (options: Record<string, unknown>) => RazorpayInstance;
-let razorpayPromise: Promise<RazorpayCtor> | null = null;
-function loadRazorpay(): Promise<RazorpayCtor> {
-  const w = window as unknown as { Razorpay?: RazorpayCtor };
-  if (w.Razorpay) return Promise.resolve(w.Razorpay);
-  razorpayPromise ??= new Promise<RazorpayCtor>((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://checkout.razorpay.com/v1/checkout.js";
-    s.async = true;
-    s.onload = () => (w.Razorpay ? resolve(w.Razorpay) : reject(new Error("Razorpay missing")));
-    s.onerror = () => {
-      razorpayPromise = null;
-      reject(new Error("Could not load Razorpay"));
-    };
-    document.head.appendChild(s);
-  });
-  return razorpayPromise;
-}

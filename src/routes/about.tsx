@@ -8,7 +8,7 @@ export const Route = createFileRoute("/about")({
       { title: `About us — ${SITE.name}` },
       {
         name: "description",
-        content: `${SITE.name} sells a ₹1 digital novelty item: one numbered glowing dot on a live map of India, plus a downloadable Dot Card.`,
+        content: `${SITE.name} is a free live map of India that anyone can put themselves on: sign in, pick your city, and your own glowing dot appears.`,
       },
     ],
   }),
@@ -19,54 +19,55 @@ function About() {
   return (
     <LegalPage
       title="About us"
-      intro={`${SITE.name} is a small independent website that sells one thing: a ₹1 digital novelty item — your own numbered glowing dot on a live map of India.`}
+      intro={`${SITE.name} is a small independent website with one idea: a live map of India that anyone can put themselves on, for free.`}
     >
-      <Section title="What we sell">
+      <Section title="What this is">
         <p>
-          We sell a single digital product, the <strong>{SITE.name} Dot</strong>, priced at{" "}
-          <strong>₹1 (one rupee), one time, inclusive of all taxes</strong>. When you buy one, you immediately receive:
+          A dark map of India that slowly lights up. Sign in with Google, confirm the area you're in, leave a short
+          note if you feel like it, and a glowing dot appears near your city. That's the whole thing.
         </p>
+        <p>You get, straight away:</p>
         <ul className="list-disc space-y-1 pl-5">
-          <li>one permanent, numbered dot on our live public map of India;</li>
+          <li>one permanent, numbered dot on the public map;</li>
           <li>your first name, city/state and a short public note shown when someone taps your dot;</li>
           <li>a downloadable Dot Card image (PNG) you can save and share;</li>
           <li>a personal link that opens the map at your dot.</li>
         </ul>
+      </Section>
+
+      <Section title="It's free">
         <p>
-          The dot is delivered on screen within seconds of the payment being confirmed. Full details are on our{" "}
-          <a className="text-primary" href="/pricing">Pricing</a> and{" "}
-          <a className="text-primary" href="/shipping">Delivery</a> pages.
+          <strong>There is no payment anywhere on this site.</strong> Nothing is for sale, there's no card or UPI
+          step, no subscription, and we never ask you for money. Lighting a dot costs nothing.
+        </p>
+        <p>
+          It's also <strong>not a charity, NGO, fundraiser, donation platform or crowdfunding campaign</strong>. We
+          don't collect money for any person, cause or organisation — we don't collect money at all.
         </p>
       </Section>
 
-      <Section title="What we are not">
+      <Section title="Why sign in at all">
         <p>
-          This is important, so we say it plainly: <strong>{SITE.name} is not a charity, NGO, fundraiser, donation
-          platform or crowdfunding campaign.</strong> We do not collect money on behalf of any person, cause,
-          trust or organisation, and no part of your ₹1 is passed on to anyone else.
-        </p>
-        <p>
-          Your ₹1 is the <strong>price of the digital item you are buying</strong>, exactly like buying a sticker,
-          a wallpaper or an in-game item. It is not tax-deductible, it is not an investment or a security, it is not
-          a crypto-asset or NFT, and it carries no resale or monetary value.
+          Only to keep it fair: <strong>one dot per Google account</strong>, so the map fills up with people rather
+          than duplicates. It also means you can open your dot again from any device. We never see your password and
+          we never post anything anywhere on your behalf.
         </p>
       </Section>
 
       <Section title="Why it exists">
         <p>
-          India has over a billion people and almost none of us ever show up on the same screen at the same time.{" "}
-          {SITE.name} is a playful experiment: a dark map of India that slowly lights up, one tiny dot at a time, as
-          more people buy their spot on it. The price is ₹1 so that literally anyone can own one.
+          India has over a billion people and almost none of us ever show up on the same screen at the same time.
+          {" "}{SITE.name} is a playful experiment: a map that gets brighter as more people put themselves on it.
         </p>
         <p>
-          It is built and run for fun by one person, not a company or a movement. There is no cause attached to it and
+          It's built and run for fun by one person, not a company or a movement. There's no cause attached to it and
           nothing is being campaigned for.
         </p>
       </Section>
 
       <Section title="Who runs it">
         <p>
-          <strong>{SITE.legalName}</strong> (sole proprietor)
+          <strong>{SITE.legalName}</strong>
           <br />
           {SITE.address}
           <br />

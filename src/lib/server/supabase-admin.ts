@@ -123,6 +123,8 @@ export async function insertOrder(o: {
   lat: number;
   note: string | null;
   referred_by: number | null;
+  /** 0 for a free dot; 100 when the ₹1 flow is switched back on. */
+  amount_paise?: number;
 }): Promise<DbOrder> {
   const rows = await rest<DbOrder[]>("orders?select=id,user_id,razorpay_order_id,status", {
     method: "POST",
@@ -168,6 +170,18 @@ export async function createDotForPayment(
       p_razorpay_payment_id: razorpayPaymentId,
       p_amount_paise: amountPaise,
     }),
+  });
+  return Number(id);
+}
+
+/**
+ * The free twin of createDotForPayment, for while the ₹1 flow is switched off.
+ * Idempotent: the same order always yields the same Dot number.
+ */
+export async function createFreeDot(orderId: string): Promise<number> {
+  const id = await rest<number>("rpc/create_free_dot", {
+    method: "POST",
+    body: JSON.stringify({ p_order_id: orderId }),
   });
   return Number(id);
 }

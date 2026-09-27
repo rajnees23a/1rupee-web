@@ -4,9 +4,6 @@ import { SITE } from "@/lib/site-info";
 
 export const LEGAL_LINKS = [
   { to: "/about", label: "About us" },
-  { to: "/pricing", label: "Pricing" },
-  { to: "/shipping", label: "Delivery" },
-  { to: "/refund", label: "Refunds" },
   { to: "/terms", label: "Terms" },
   { to: "/privacy", label: "Privacy" },
   { to: "/contact", label: "Contact" },
@@ -25,14 +22,14 @@ export function LegalLinks({ className = "" }: { className?: string }) {
   );
 }
 
-/** Shared layout for Terms / Privacy / Refund / Contact. */
+/** Shared layout for About / Terms / Privacy / Contact. */
 export function LegalPage({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
   return (
     <main className="surface-night min-h-dvh px-4 pt-6 pb-16">
       <div className="mx-auto max-w-2xl">
         <Link to="/" className="inline-flex items-center gap-2">
-          <span className="gradient-hot font-display grid size-9 place-items-center rounded-2xl text-sm font-bold text-primary-foreground">
-            ₹1
+          <span className="gradient-hot grid size-9 place-items-center rounded-2xl">
+            <span className="size-2.5 rounded-full bg-primary-foreground shadow-[0_0_10px_2px_rgba(255,255,255,0.65)]" />
           </span>
           <span className="font-display text-sm font-semibold tracking-tight">{SITE.name}</span>
         </Link>

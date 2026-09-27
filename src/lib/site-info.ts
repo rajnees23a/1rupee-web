@@ -1,11 +1,12 @@
 /**
- * Business details shown on the About / FAQ / Terms / Privacy / Refund / Contact pages.
- * Payment gateways (Razorpay, Cashfree…) check these pages when approving the account.
+ * Who runs this site — shown on the About / FAQ / Terms / Privacy / Contact pages.
+ * India's IT Rules expect a reachable operator and a named grievance officer even
+ * when, as now, nothing is sold and no money is collected.
  */
 export const SITE = {
   name: "Ek Diya",
   url: "https://ekdiya.in",
-  /** Legal name of the person or company that runs the site and receives the ₹1. */
+  /** Legal name of the person who runs the site. */
   legalName: "Rajneesh Singh",
   address: "Greater Noida West, Uttar Pradesh 201306, India",
   email: "hello@ekdiya.in",
@@ -16,8 +17,5 @@ export const SITE = {
   grievanceEmail: "grievance@ekdiya.in",
   /** Courts for disputes (Terms). */
   jurisdictionCity: "Greater Noida, Uttar Pradesh",
-  /** The single product we sell, and its price (shown on Pricing / Terms / footer). */
-  productName: "Ek Diya Dot",
-  price: "₹1",
   lastUpdated: "26 September 2026",
 };

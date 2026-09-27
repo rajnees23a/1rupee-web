@@ -1,5 +1,11 @@
 /**
- * ₹1 payment server functions.
+ * Dot creation on the server.
+ *
+ * RIGHT NOW the site is free: the browser calls claimFreeDot (bottom of this file) and no
+ * money is involved. The ₹1 Razorpay flow below is kept intact but unused, so charging can
+ * be switched back on without rebuilding it.
+ *
+ * The ₹1 flow, for when it returns:
  *
  *   1. startDotPayment  → (logged-in user) saves an order in our DB + creates a Razorpay order
  *   2. browser opens Razorpay Checkout with that order
@@ -16,6 +22,7 @@ import { capturePayment, createOrder, fetchPayment, verifyCheckoutSignature } fr
 import {
   ConfigError,
   createDotForPayment,
+  createFreeDot,
   getDot,
   getLatestDotForUser,
   getOrderByRazorpayId,
@@ -172,6 +179,69 @@ export const confirmDotPayment = createServerFn({ method: "POST" })
       return { ok: true, dot: toPublic(dot) };
     } catch (err) {
       return fail(err, "confirm");
+    }
+  });
+
+// ── Claim a free dot ────────────────────────────────────────────────────────────────────
+//
+// What the site uses right now. Lighting a dot costs nothing, so there is no order to pay
+// for and no Razorpay round trip — but a dot is still created only here, on the server, for
+// a signed-in user. A click in the browser still cannot invent one.
+//
+// The guard that ₹1 used to provide (you can't flood the map for free) is now "one dot per
+// Google account", checked below.
+
+export type ClaimResult = { ok: true; dot: PublicDot } | { ok: false; reason: Fail["reason"] | "already" };
+
+export const claimFreeDot = createServerFn({ method: "POST" })
+  .validator((input: unknown) => {
+    const i = (input ?? {}) as Record<string, unknown>;
+    const city = str(i["city"], 60);
+    const state = str(i["state"], 60);
+    const lon = num(i["lon"]);
+    const lat = num(i["lat"]);
+    const ref = num(i["ref"]);
+    if (!city || !state) throw new Error("Bad request");
+    // must be inside India's bounding box
+    if (!(lon >= 68 && lon <= 98 && lat >= 6 && lat <= 37.5)) throw new Error("Bad request");
+    return {
+      city,
+      state,
+      lon: Math.round(lon * 1e4) / 1e4,
+      lat: Math.round(lat * 1e4) / 1e4,
+      note: str(i["note"], 140) || null,
+      ref: Number.isInteger(ref) && ref > 0 ? ref : null,
+    };
+  })
+  .handler(async ({ data }): Promise<ClaimResult> => {
+    try {
+      const uid = await readSession(getCookie(SESSION_COOKIE));
+      if (!uid) return { ok: false, reason: "login" };
+      const user = await getUserById(uid);
+      if (!user) return { ok: false, reason: "login" };
+      if (user.is_banned) return { ok: false, reason: "banned" };
+
+      // One dot per account. If they already have one, hand back the same dot
+      // rather than making a second — refreshing or double-tapping is harmless.
+      const existing = await getLatestDotForUser(uid);
+      if (existing) return { ok: false, reason: "already" };
+
+      const order = await insertOrder({
+        user_id: uid,
+        city: data.city,
+        state: data.state,
+        lon: data.lon,
+        lat: data.lat,
+        note: data.note,
+        referred_by: data.ref,
+        amount_paise: 0,
+      });
+      const dotId = await createFreeDot(order.id);
+      const dot = await getDot(dotId);
+      if (!dot) throw new Error(`dot ${dotId} not found after creation`);
+      return { ok: true, dot: toPublic(dot) };
+    } catch (err) {
+      return fail(err, "claim");
     }
   });
 

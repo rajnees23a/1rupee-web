@@ -44,6 +44,7 @@ export type AdminOverview = {
   users: number;
   pendingNotes: number;
   openReports: number;
+  openChatReports: number;
   paidToday: number;
   paidTotal: number;
 };
@@ -57,16 +58,21 @@ export const adminOverview = createServerFn({ method: "GET" }).handler(
       const since = new Date(
         Math.floor((Date.now() + istOffset) / 86_400_000) * 86_400_000 - istOffset,
       ).toISOString();
-      const [dots, hiddenDots, users, pendingNotes, openReports, paidToday, paidTotal] = await Promise.all([
+      const [dots, hiddenDots, users, pendingNotes, openReports, openChatReports, paidToday, paidTotal] =
+        await Promise.all([
         countRows("dots"),
         countRows("dots?is_hidden=eq.true"),
         countRows("users"),
         countRows("dots?note_status=eq.pending&note=not.is.null&is_hidden=eq.false"),
-        countRows("reports?status=eq.open"),
+        countRows("reports?status=eq.open&message_id=is.null"),
+        countRows("reports?status=eq.open&message_id=not.is.null"),
         countRows(`orders?status=eq.paid&paid_at=gte.${encodeURIComponent(since)}`),
         countRows("orders?status=eq.paid"),
       ]);
-      return { ok: true, data: { dots, hiddenDots, users, pendingNotes, openReports, paidToday, paidTotal } };
+      return {
+        ok: true,
+        data: { dots, hiddenDots, users, pendingNotes, openReports, openChatReports, paidToday, paidTotal },
+      };
     } catch (err) {
       return denied(err);
     }
@@ -157,7 +163,7 @@ export const adminReports = createServerFn({ method: "GET" }).handler(
     try {
       await requireAdmin();
       const data = await rest<AdminReport[]>(
-        `reports?status=eq.open&select=id,reason,created_at,dot_id,dot:dots(${ADMIN_DOT_COLS})&order=id.asc&limit=100`,
+        `reports?status=eq.open&message_id=is.null&select=id,reason,created_at,dot_id,dot:dots(${ADMIN_DOT_COLS})&order=id.asc&limit=100`,
       );
       return { ok: true, data };
     } catch (err) {
@@ -178,6 +184,140 @@ export const adminResolveReport = createServerFn({ method: "POST" })
     try {
       await requireAdmin();
       await rest(`reports?id=eq.${data.id}`, { method: "PATCH", body: JSON.stringify({ status: data.outcome }) });
+      return { ok: true };
+    } catch (err) {
+      return denied(err);
+    }
+  });
+
+// ── chat reports ───────────────────────────────────────────────────────────────────────
+//
+// There is no separate chat_reports table: a report with a message_id is a chat report,
+// one with a dot_id is a dot report. Both live in public.reports (migration
+// 20260924000002), which keeps one moderation queue and one status vocabulary.
+
+export type AdminChatReport = {
+  id: number;
+  reason: string;
+  details: string | null;
+  created_at: string;
+  reporter_id: string;
+  /** The person whose message was reported — the message's sender. */
+  reported_id: string;
+  conversation_id: string | null;
+  /** The reported message itself, so the queue reads without opening the thread. */
+  quoted: string;
+};
+
+export type AdminChatMessage = { id: number; sender_id: string; body: string; created_at: string; is_hidden: boolean };
+
+type ReportedMessage = { id: number; conversation_id: string; sender_id: string; body: string };
+type RawChatReport = {
+  id: number;
+  reason: string;
+  created_at: string;
+  reporter_id: string | null;
+  message_id: number | null;
+  message: ReportedMessage | ReportedMessage[] | null;
+};
+
+/** PostgREST returns an embedded to-one row as an object on some versions, an array on others. */
+const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? null) : v);
+
+export const adminChatReports = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ ok: true; data: AdminChatReport[] } | Denied> => {
+    try {
+      await requireAdmin();
+      const rows = await rest<RawChatReport[]>(
+        "reports?status=eq.open&message_id=not.is.null" +
+          "&select=id,reason,created_at,reporter_id,message_id,message:messages(id,conversation_id,sender_id,body)" +
+          "&order=id.asc&limit=100",
+      );
+      const data = rows.map((r): AdminChatReport => {
+        const m = one(r.message);
+        // reportChat() stores "Reason — free text"; split it back apart for the queue.
+        const cut = r.reason.indexOf(" — ");
+        return {
+          id: r.id,
+          reason: cut === -1 ? r.reason : r.reason.slice(0, cut),
+          details: cut === -1 ? null : r.reason.slice(cut + 3),
+          created_at: r.created_at,
+          reporter_id: r.reporter_id ?? "",
+          reported_id: m?.sender_id ?? "",
+          conversation_id: m?.conversation_id ?? null,
+          quoted: m?.body ?? "",
+        };
+      });
+      return { ok: true, data };
+    } catch (err) {
+      return denied(err);
+    }
+  },
+);
+
+/** The reported conversation, so a report can be judged instead of guessed at. */
+export const adminChatThread = createServerFn({ method: "POST" })
+  .validator((i: unknown) => {
+    const id = String((i as Record<string, unknown>)?.["conversationId"] ?? "").slice(0, 64);
+    if (!id) throw new Error("Bad request");
+    return { conversationId: id };
+  })
+  .handler(async ({ data }): Promise<{ ok: true; data: AdminChatMessage[] } | Denied> => {
+    try {
+      await requireAdmin();
+      const rows = await rest<AdminChatMessage[]>(
+        `messages?conversation_id=eq.${encodeURIComponent(data.conversationId)}&select=id,sender_id,body,created_at,is_hidden&order=id.asc&limit=200`,
+      );
+      return { ok: true, data: rows };
+    } catch (err) {
+      return denied(err);
+    }
+  });
+
+export const adminHideMessage = createServerFn({ method: "POST" })
+  .validator((i: unknown) => {
+    const o = (i ?? {}) as Record<string, unknown>;
+    const id = int(o["id"]);
+    if (!id) throw new Error("Bad request");
+    return { id, hidden: o["hidden"] !== false };
+  })
+  .handler(async ({ data }): Promise<{ ok: true } | Denied> => {
+    try {
+      await requireAdmin();
+      await rest(`messages?id=eq.${data.id}`, { method: "PATCH", body: JSON.stringify({ is_hidden: data.hidden }) });
+      return { ok: true };
+    } catch (err) {
+      return denied(err);
+    }
+  });
+
+export const adminResolveChatReport = createServerFn({ method: "POST" })
+  .validator((i: unknown) => {
+    const o = (i ?? {}) as Record<string, unknown>;
+    const id = int(o["id"]);
+    if (!id) throw new Error("Bad request");
+    return { id, banUser: o["banUser"] === true };
+  })
+  .handler(async ({ data }): Promise<{ ok: true } | Denied> => {
+    try {
+      await requireAdmin();
+      if (data.banUser) {
+        const rows = await rest<RawChatReport[]>(
+          `reports?id=eq.${data.id}&select=id,reason,created_at,reporter_id,message_id,message:messages(id,conversation_id,sender_id,body)&limit=1`,
+        );
+        const target = one(rows[0]?.message ?? null)?.sender_id;
+        if (target) {
+          await rest(`users?id=eq.${encodeURIComponent(target)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ is_banned: true }),
+          });
+        }
+      }
+      // 'actioned' / 'dismissed' are the only statuses the reports table allows.
+      await rest(`reports?id=eq.${data.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: data.banUser ? "actioned" : "dismissed" }),
+      });
       return { ok: true };
     } catch (err) {
       return denied(err);

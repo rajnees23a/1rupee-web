@@ -11,7 +11,7 @@ function Terms() {
   return (
     <LegalPage
       title="Terms of Use"
-      intro={`${SITE.name} sells one digital product: for ₹1 you buy the ${SITE.productName} — a glowing dot that appears near your city on a live map of India. By using the site you agree to these terms.`}
+      intro={`${SITE.name} is a free live map of India that anyone can put themselves on. Nothing is sold here and no payment is taken. By using the site you agree to these terms.`}
     >
       <Section title="1. Who runs this">
         <p>
@@ -20,29 +20,35 @@ function Terms() {
         </p>
       </Section>
 
-      <Section title="2. What you get for ₹1">
+      <Section title="2. What you get">
         <p>
-          A one-time payment of ₹1 gives you <strong>one digital dot</strong> with its own Dot number, shown
-          on the public map at an approximate location near you, together with the first name and note you choose.
+          Signing in lets you light <strong>one digital dot</strong> with its own Dot number, shown on the public map
+          at an approximate location near you, together with the first name and note you choose. You also get a
+          downloadable Dot Card image and a personal link to your dot.
         </p>
         <p>
           A dot is a digital, decorative entry on this website. It is <strong>not</strong> an investment, a security, a
           crypto-asset/NFT, or ownership of any land or map area, and it has no resale or monetary value.
         </p>
         <p>
-          Your ₹1 is the <strong>sale price of that digital item</strong>, inclusive of all applicable taxes. It is
-          <strong> not a donation, contribution, charity or fundraising payment</strong>, we do not collect money on
-          behalf of any other person, cause, trust or organisation, and it is not eligible for any tax deduction (such
-          as under Section 80G). See our <a className="text-primary" href="/pricing">Pricing</a> and{" "}
-          <a className="text-primary" href="/shipping">Delivery</a> pages.
+          We offer no guarantee that the site, the map or your dot will remain available, and we may change or end the
+          project at any time.
         </p>
       </Section>
 
-      <Section title="3. Payments">
+      <Section title="3. It is free — there are no payments">
         <p>
-          Payments are processed by a licensed payment gateway. Your dot is created only after the gateway confirms the
-          payment to our server — clicking a button alone never creates a dot. We never see or store your card number,
-          UPI PIN or bank password. See our <a className="text-primary" href="/refund">Refund Policy</a>.
+          <strong>This site takes no money from you.</strong> There is no price, no payment gateway, no subscription
+          and no billing of any kind. We never ask you for card, UPI or bank details, and you should treat any message
+          claiming otherwise in our name as fraudulent.
+        </p>
+        <p>
+          We are likewise <strong>not a charity, NGO, fundraiser, donation platform or crowdfunding campaign</strong>,
+          and we do not collect money on behalf of any other person, cause, trust or organisation.
+        </p>
+        <p>
+          If a paid feature is ever introduced, it will be announced on the site beforehand and these terms will be
+          updated first.
         </p>
       </Section>
 
@@ -62,7 +68,7 @@ function Terms() {
           <li>impersonates someone else.</li>
         </ul>
         <p>
-          We may hide or edit notes and names, or remove dots, that break these rules or the law, without refund. You can
+          We may hide or edit notes and names, or remove dots, that break these rules or the law. You can
           report any note using the contact details above.
         </p>
       </Section>
@@ -85,7 +91,7 @@ function Terms() {
       <Section title="8. Liability">
         <p>
           The site is provided “as is”. To the extent permitted by law, our total liability to you for any claim is
-          limited to the amount you paid us (₹1 per dot).
+          limited to the amount you have paid us, which is nil — this site is free.
         </p>
       </Section>
 

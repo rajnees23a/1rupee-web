@@ -7,8 +7,14 @@ import {
   adminOverview,
   adminPayments,
   adminPendingNotes,
+  adminChatReports,
+  adminChatThread,
+  adminHideMessage,
   adminReports,
+  adminResolveChatReport,
   adminResolveReport,
+  type AdminChatMessage,
+  type AdminChatReport,
   type AdminDot,
   type AdminOverview,
   type AdminPayment,
@@ -23,7 +29,7 @@ export const Route = createFileRoute("/admin")({
   component: Admin,
 });
 
-type Tab = "notes" | "reports" | "payments" | "find";
+type Tab = "notes" | "reports" | "chats" | "payments" | "find";
 type Gate = "loading" | "login" | "not_admin" | "error" | "ok";
 
 function ago(iso: string | null) {
@@ -41,6 +47,8 @@ function Admin() {
   const [tab, setTab] = useState<Tab>("notes");
   const [notes, setNotes] = useState<AdminDot[]>([]);
   const [reports, setReports] = useState<AdminReport[]>([]);
+  const [chatReports, setChatReports] = useState<AdminChatReport[]>([]);
+  const [thread, setThread] = useState<{ id: number; rows: AdminChatMessage[] } | null>(null);
   const [payments, setPayments] = useState<AdminPayment[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -50,10 +58,16 @@ function Admin() {
     if (!o.ok) return setGate(o.reason === "login" ? "login" : o.reason === "not_admin" ? "not_admin" : "error");
     setOv(o.data);
     setGate("ok");
-    const [n, r, p] = await Promise.all([adminPendingNotes(), adminReports(), adminPayments()]);
+    const [n, r, p, cr] = await Promise.all([
+      adminPendingNotes(),
+      adminReports(),
+      adminPayments(),
+      adminChatReports(),
+    ]);
     if (n.ok) setNotes(n.data);
     if (r.ok) setReports(r.data);
     if (p.ok) setPayments(p.data);
+    if (cr.ok) setChatReports(cr.data);
   }, []);
 
   useEffect(() => {
@@ -79,8 +93,8 @@ function Admin() {
       <div className="mx-auto max-w-3xl">
         <header className="flex items-center justify-between">
           <a href="/" className="flex items-center gap-2">
-            <span className="gradient-hot font-display grid size-9 place-items-center rounded-2xl text-sm font-bold text-primary-foreground">
-              ₹1
+            <span className="gradient-hot grid size-9 place-items-center rounded-2xl">
+              <span className="size-2.5 rounded-full bg-primary-foreground" />
             </span>
             <span className="font-display text-sm font-semibold">Ek Diya · Admin</span>
           </a>
@@ -112,11 +126,12 @@ function Admin() {
           <>
             <section className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <Stat label="Dots lit" value={ov.dots} />
-              <Stat label="Paid today" value={ov.paidToday} sub={`₹${formatIN(ov.paidToday)}`} />
-              <Stat label="Paid total" value={ov.paidTotal} sub={`₹${formatIN(ov.paidTotal)}`} />
+              <Stat label="Dots today" value={ov.paidToday} />
+              <Stat label="Dots total" value={ov.paidTotal} />
               <Stat label="Users" value={ov.users} />
               <Stat label="Notes to review" value={ov.pendingNotes} hot={ov.pendingNotes > 0} />
               <Stat label="Open reports" value={ov.openReports} hot={ov.openReports > 0} />
+              <Stat label="Chat reports" value={ov.openChatReports} hot={ov.openChatReports > 0} />
               <Stat label="Hidden dots" value={ov.hiddenDots} />
             </section>
 
@@ -125,6 +140,7 @@ function Admin() {
                 [
                   ["notes", `Notes (${ov.pendingNotes})`],
                   ["reports", `Reports (${ov.openReports})`],
+                  ["chats", `Chats (${ov.openChatReports})`],
                   ["payments", "Payments"],
                   ["find", "Find a dot"],
                 ] as const
@@ -185,6 +201,96 @@ function Admin() {
                       <Btn onClick={() => void resolve(r.id, "dismissed")}>Dismiss</Btn>
                     )}
                   </div>
+                ))}
+              </section>
+            )}
+
+            {tab === "chats" && (
+              <section className="mt-4 space-y-2">
+                {!chatReports.length && <Empty text="No chat reports. 🎉" />}
+                {chatReports.map((r) => (
+                  <article key={r.id} className="glass-card rounded-2xl p-4">
+                    <p className="text-sm font-semibold">{r.reason}</p>
+                    {r.details && <p className="mt-1 text-xs text-muted-foreground">“{r.details}”</p>}
+                    <p className="mt-1 text-[0.7rem] text-muted-foreground">
+                      reported user <code className="break-all">{r.reported_id.slice(0, 8)}…</code> ·{" "}
+                      {new Date(r.created_at).toLocaleString("en-IN")}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+                      {r.conversation_id && (
+                        <button
+                          onClick={async () => {
+                            if (thread?.id === r.id) return setThread(null);
+                            const t = await adminChatThread({
+                              data: { conversationId: r.conversation_id! },
+                            }).catch(() => null);
+                            if (t?.ok) setThread({ id: r.id, rows: t.data });
+                          }}
+                          className="rounded-full bg-secondary px-3 py-1.5"
+                        >
+                          {thread?.id === r.id ? "Hide chat" : "Read chat"}
+                        </button>
+                      )}
+                      <button
+                        disabled={busy === `cr-${r.id}`}
+                        onClick={async () => {
+                          setBusy(`cr-${r.id}`);
+                          await adminResolveChatReport({ data: { id: r.id } }).catch(() => undefined);
+                          setBusy(null);
+                          setThread(null);
+                          await refresh();
+                        }}
+                        className="rounded-full bg-secondary px-3 py-1.5"
+                      >
+                        Dismiss
+                      </button>
+                      <button
+                        disabled={busy === `cr-${r.id}`}
+                        onClick={async () => {
+                          setBusy(`cr-${r.id}`);
+                          await adminResolveChatReport({ data: { id: r.id, banUser: true } }).catch(() => undefined);
+                          setBusy(null);
+                          setThread(null);
+                          await refresh();
+                        }}
+                        className="rounded-full bg-destructive/15 px-3 py-1.5 text-destructive"
+                      >
+                        Ban this user
+                      </button>
+                    </div>
+                    {thread?.id === r.id && (
+                      <div className="mt-3 max-h-72 space-y-1 overflow-y-auto rounded-2xl bg-background/40 p-3">
+                        {thread.rows.map((m) => (
+                          <div key={m.id} className="flex items-start gap-2 text-xs">
+                            <span
+                              className={`mt-0.5 shrink-0 rounded px-1 font-semibold ${
+                                m.sender_id === r.reported_id ? "bg-destructive/20 text-destructive" : "bg-secondary"
+                              }`}
+                            >
+                              {m.sender_id === r.reported_id ? "them" : "reporter"}
+                            </span>
+                            <span className={`min-w-0 flex-1 break-words ${m.is_hidden ? "line-through opacity-50" : ""}`}>
+                              {m.body}
+                            </span>
+                            <button
+                              onClick={async () => {
+                                await adminHideMessage({ data: { id: m.id, hidden: !m.is_hidden } }).catch(
+                                  () => undefined,
+                                );
+                                const t = await adminChatThread({
+                                  data: { conversationId: r.conversation_id! },
+                                }).catch(() => null);
+                                if (t?.ok) setThread({ id: r.id, rows: t.data });
+                              }}
+                              className="shrink-0 text-[0.65rem] text-muted-foreground hover:text-foreground"
+                            >
+                              {m.is_hidden ? "unhide" : "hide"}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </article>
                 ))}
               </section>
             )}

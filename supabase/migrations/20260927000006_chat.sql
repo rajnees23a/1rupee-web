@@ -1,0 +1,9 @@
+-- (intentionally empty)
+--
+-- Chat already has a schema: 20260924000002_tips_and_chat.sql creates conversations,
+-- messages, user_blocks and reports, plus user_has_dot() and send_message(). This file
+-- briefly held a second, duplicate schema written by mistake; running it would have
+-- failed on "relation already exists".
+--
+-- The chat code (src/lib/server/chat-db.ts, src/lib/chat.functions.ts) is written against
+-- the 20260924000002 schema. Nothing to run here.

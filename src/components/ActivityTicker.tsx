@@ -46,7 +46,7 @@ export function ActivityTicker({
             <span className="font-semibold">{e.name}</span>
             <span className="min-w-0 truncate text-muted-foreground">from {e.place.city}</span>
             <span className={`shrink-0 ${e.kind === "lit" ? "text-primary" : "text-accent-sky"}`}>
-              {e.kind === "lit" ? "lit up ₹1" : "joined"}
+              {e.kind === "lit" ? "lit a dot" : "joined"}
             </span>
             <span className="ml-auto shrink-0 pl-1 text-[0.65rem] tabular-nums text-muted-foreground">
               {ago(e.at, now)}

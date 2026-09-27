@@ -27,10 +27,6 @@ function Privacy() {
             <strong>What you write:</strong> your note for strangers.
           </li>
           <li>
-            <strong>Payment details:</strong> the payment status and reference ID from our payment gateway. Card, UPI and
-            bank details are handled by the gateway — we never receive them.
-          </li>
-          <li>
             <strong>Basic technical data:</strong> device/browser type and a few settings saved in your browser (for
             example, whether you hid a panel).
           </li>
@@ -48,7 +44,7 @@ function Privacy() {
 
       <Section title="3. Why we use it">
         <ul className="list-disc space-y-1 pl-5">
-          <li>to create and show your dot, and to confirm your payment;</li>
+          <li>to create and show your dot;</li>
           <li>to prevent fraud, spam and abusive notes;</li>
           <li>to count referrals when someone joins using your link;</li>
           <li>to contact you about your dot or a support request.</li>
@@ -58,17 +54,16 @@ function Privacy() {
 
       <Section title="4. Who we share it with">
         <p>
-          Only the service providers needed to run the site: Google (sign-in), our database/hosting provider, our payment
-          gateway, and map providers (CARTO / OpenStreetMap) that load map images. We may disclose information if required
-          by law.
+          Only the service providers needed to run the site: Google (sign-in), our database/hosting provider, and
+          map providers (CARTO / OpenStreetMap) that load map images. We may disclose information if required by law.
         </p>
       </Section>
 
       <Section title="5. How long we keep it">
         <p>
-          We keep your dot and account details while the project runs, and payment records for as long as tax and
-          accounting laws require. When you ask us to delete your account, we remove your name, email and note and keep
-          only an anonymous dot and payment record.
+          We keep your dot and account details while the project runs. When you ask us to delete your account, we
+          remove your name, email and note, and keep only an anonymous dot — or we remove the dot entirely if you ask
+          us to.
         </p>
       </Section>
 

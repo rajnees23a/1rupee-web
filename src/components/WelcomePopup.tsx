@@ -43,17 +43,17 @@ export function WelcomePopup({
         <h2 className="font-display mt-1 text-[1.7rem] leading-tight font-bold">
           India is getting lit.
           <br />
-          <span className="text-gradient-hot">One ₹1 at a time.</span>
+          <span className="text-gradient-hot">One dot at a time.</span>
         </h2>
         <p className="mx-auto mt-3 max-w-xs text-sm text-muted-foreground">
-          This is a live map of India with one thing for sale: a glowing dot. ₹1 buys you one, right near your city,
-          with your name and a note on it. No app, no drama — just you, ₹1, and a dot that says{" "}
+          This is a live map of India that anyone can put themselves on. Sign in and a glowing dot appears right
+          near your city, with your name and a note on it. Free, no app, no drama — just a dot that says{" "}
           <span className="text-foreground">“I was here”</span> ✨
         </p>
 
         <div className="mt-4 flex flex-wrap justify-center gap-1.5 text-[0.7rem]">
           <span className="rounded-full border border-border px-2.5 py-1">🔒 Your home stays secret</span>
-          <span className="rounded-full border border-border px-2.5 py-1">💳 Secure via Razorpay</span>
+          <span className="rounded-full border border-border px-2.5 py-1">🎁 Free, always</span>
           <span className="rounded-full border border-border px-2.5 py-1">⚡ Delivered instantly</span>
         </div>
 
@@ -61,7 +61,7 @@ export function WelcomePopup({
           onClick={onLightUp}
           className="gradient-hot glow-ring font-display mt-5 w-full rounded-full py-3.5 text-sm font-bold tracking-wide text-primary-foreground transition-transform active:scale-95"
         >
-          LIGHT UP MY DOT · ₹1
+          LIGHT UP MY DOT
         </button>
         <button
           onClick={onHowItWorks}

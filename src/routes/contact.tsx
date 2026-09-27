@@ -9,12 +9,12 @@ export const Route = createFileRoute("/contact")({
 
 function Contact() {
   return (
-    <LegalPage title="Contact us" intro="Questions about your dot, a payment, or a note you want removed? We're here.">
+    <LegalPage title="Contact us" intro="Questions about your dot, or a note you want removed? We're here.">
       <Section title="Email">
         <p>
           <a className="text-lg font-semibold text-primary" href={`mailto:${SITE.email}`}>{SITE.email}</a>
           <br />
-          We reply within 3 working days. For payments, include your Dot number and payment reference/UTR.
+          We reply within 3 working days. If it's about a specific dot, include its Dot number.
         </p>
       </Section>
 

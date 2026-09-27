@@ -286,16 +286,34 @@
 @media (min-width: 768px) { .india-map .maplibregl-ctrl-bottom-right { bottom: calc(1rem - 10px); right: calc(1rem - 10px); } }
 @media (min-width: 1024px) { .india-map .maplibregl-ctrl-bottom-right { right: calc(1.5rem - 10px); } }
 /* hover previews never block the mouse */
-.india-map .hover-popup { pointer-events: none; }
+/* The hover card carries real Message / Report buttons, so it must be reachable
+   with the mouse. Its own mouseenter keeps it open while you travel to it. */
+.india-map .hover-popup { pointer-events: auto; }
 .india-map .pp-note { margin-top: 0.4rem; font-style: italic; color: var(--foreground); overflow-wrap: anywhere; }
 .india-map .pp-pixel { margin-top: 0.4rem; font-weight: 700; color: var(--primary); }
 .india-map .maplibregl-ctrl-group { background: color-mix(in oklab, var(--background) 80%, white 8%); border: 1px solid var(--border); border-radius: 0.9rem; overflow: hidden; }
 .india-map .maplibregl-ctrl-group button + button { border-top: 1px solid var(--border); }
 .india-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); opacity: 0.8; }
 
-/* "Report" link inside a dot popup */
+/* Actions inside a dot popup — "Message" reads as the primary one, "Report" stays quiet */
+.pixel-popup .pp-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.55rem;
+}
+.pixel-popup .pp-message {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--primary-foreground);
+  background: linear-gradient(135deg, #ff8a3d, #ff5c7a);
+  border: 0;
+  border-radius: 999px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+}
+.pixel-popup .pp-message:hover { filter: brightness(1.08); }
 .pixel-popup .pp-report {
-  margin-top: 6px;
   font-size: 0.65rem;
   font-weight: 600;
   color: oklch(0.72 0.02 260);

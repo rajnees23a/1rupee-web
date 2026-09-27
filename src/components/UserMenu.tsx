@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { GoogleSignInButton, type GoogleUser } from "@/components/GoogleSignInButton";
 import { formatIN } from "@/lib/demo-feed";
@@ -11,12 +12,15 @@ import { formatIN } from "@/lib/demo-feed";
 export function UserMenu({
   user,
   dotNumber,
+  unread = 0,
   onSignedIn,
   onViewDot,
   onSignOut,
 }: {
   user: GoogleUser | null;
   dotNumber: number | null;
+  /** Unread messages, for the dot on the avatar and the count in the menu. */
+  unread?: number;
   onSignedIn: (u: GoogleUser) => void;
   onViewDot: () => void;
   onSignOut: () => void;
@@ -55,8 +59,13 @@ export function UserMenu({
         onClick={() => setOpen((o) => !o)}
         aria-label="Your account"
         aria-expanded={open}
-        className="gradient-hot block size-9 rounded-full p-[2px] shadow-[0_8px_22px_-10px_rgba(255,110,140,0.7)] transition-transform active:scale-95"
+        className="gradient-hot relative block size-9 rounded-full p-[2px] shadow-[0_8px_22px_-10px_rgba(255,110,140,0.7)] transition-transform active:scale-95"
       >
+        {unread > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 z-10 grid min-w-4 place-items-center rounded-full bg-accent-lime px-1 text-[0.6rem] font-bold text-background">
+            {unread > 9 ? "9+" : unread}
+          </span>
+        )}
         {user.picture && imgOk ? (
           <img
             src={user.picture}
@@ -95,6 +104,19 @@ export function UserMenu({
               📍 View my dot <span className="font-semibold text-primary">#{formatIN(dotNumber)}</span>
             </button>
           )}
+          <Link
+            to="/messages"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-2 px-4 py-2.5 text-left transition-colors hover:bg-secondary"
+          >
+            💬 Messages
+            {unread > 0 && (
+              <span className="ml-auto grid min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[0.65rem] font-bold text-primary-foreground">
+                {unread > 9 ? "9+" : unread}
+              </span>
+            )}
+          </Link>
           <button
             type="button"
             role="menuitem"

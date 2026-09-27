@@ -101,8 +101,8 @@ export function HowItWorks({
     },
     {
       emoji: "✨",
-      title: "Pay ₹1. Get a dot.",
-      body: "It's a ₹1 purchase, not a donation — pay once and your own glowing dot pops up right near you. Noida, Nagpur, Nellore, wherever you are.",
+      title: "Sign in. Get a dot.",
+      body: "It's free — no payment, nothing to buy. Sign in once and your own glowing dot pops up right near you. Noida, Nagpur, Nellore, wherever you are.",
       art: (
         <MiniIndia sparks={SPARKS.slice(0, 6)} className="h-full w-auto">
           <Pop at={NOIDA} label="You!" />
@@ -141,12 +141,12 @@ export function HowItWorks({
     },
     {
       emoji: "🔒",
-      title: "Is my ₹1 safe? Yep.",
+      title: "What's the catch? None.",
       body: (
         <ul className="space-y-1.5 text-left">
-          <li>💳 Paid via <b>Razorpay</b> (UPI / cards). We never see your card or UPI PIN.</li>
-          <li>1️⃣ One time, taxes included. No subscription. No auto-debit. Ever.</li>
-          <li>↩️ Money cut but no dot? You get it back automatically.</li>
+          <li>💸 <b>Free.</b> No payment, no card, nothing to buy. Ever.</li>
+          <li>1️⃣ One dot per Google account — that's all the sign-in is for.</li>
+          <li>🙅 We never post anything, and never see your password.</li>
         </ul>
       ),
       art: (
@@ -163,7 +163,7 @@ export function HowItWorks({
               {SITE.email}
             </a>
             <span className="mt-3 inline-block rounded-full border border-border px-3 py-1.5 text-[0.7rem] text-muted-foreground">
-              One guy, one map, one rupee 🙂
+              One guy, one map, one dot at a time 🙂
             </span>
           </div>
         </div>
@@ -172,7 +172,7 @@ export function HowItWorks({
     {
       emoji: "🌟",
       title: "Your turn to glow",
-      body: "Light your dot, grab your shareable Dot Card, and watch India light up — one rupee at a time.",
+      body: "Light your dot, grab your shareable Dot Card, and watch India light up — one person at a time.",
       art: (
         <MiniIndia sparks={[...SPARKS, [77.1, 28.4], [74.8, 34.08], [93.94, 24.82], [81.63, 21.25], [76.96, 11.02]]} className="h-full w-auto">
           <Pop at={NOIDA} />
@@ -224,7 +224,7 @@ export function HowItWorks({
         </div>
         <div className="flex items-center justify-between px-4 pt-3">
           <span className="font-display text-sm font-semibold">
-            <span className="gradient-hot mr-2 inline-grid size-7 place-items-center rounded-xl text-xs font-bold text-primary-foreground">₹1</span>
+            <span className="gradient-hot mr-2 inline-grid size-7 place-items-center rounded-xl"><span className="size-2 rounded-full bg-primary-foreground" /></span>
             How it works
           </span>
           <button
@@ -270,7 +270,7 @@ export function HowItWorks({
                 onClick={onLightUp}
                 className="gradient-hot glow-ring font-display w-full rounded-full py-3.5 text-sm font-bold tracking-wide text-primary-foreground transition-transform active:scale-95"
               >
-                LIGHT UP MY DOT · ₹1
+                LIGHT UP MY DOT
               </button>
               <button onClick={onClose} className="w-full py-2 text-xs font-semibold text-muted-foreground hover:text-foreground">
                 I'll just look around first →

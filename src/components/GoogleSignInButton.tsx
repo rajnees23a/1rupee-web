@@ -206,15 +206,16 @@ export function GoogleSignInButton({
           <div
             aria-hidden
             className={[
+              // Deliberately quiet: a solid white pill out-shouts the orange "LIGHT UP
+              // MY DOT" button, which is the action we actually want people to take.
               "pointer-events-none flex h-full w-full items-center justify-center gap-2 rounded-full",
-              "bg-white text-xs font-semibold tracking-tight text-[#1f1f1f]",
-              "shadow-[0_8px_22px_-10px_rgba(255,110,140,0.6)] ring-1 ring-white/30",
-              "transition duration-200 group-hover:-translate-y-px group-active:scale-[0.98]",
+              "glass-card text-xs font-semibold tracking-tight",
+              "transition duration-200 group-hover:-translate-y-px group-hover:bg-secondary group-active:scale-[0.98]",
               ready && !busy ? "" : "opacity-80",
             ].join(" ")}
           >
             {busy ? (
-              <span className="size-3.5 animate-spin rounded-full border-2 border-[#1f1f1f]/20 border-t-[#1f1f1f]" />
+              <span className="size-3.5 animate-spin rounded-full border-2 border-muted border-t-foreground" />
             ) : (
               <GoogleG className="size-4" />
             )}
